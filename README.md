@@ -1,274 +1,166 @@
 # AgentTraceMesh
 
-Repository: [qiaoqiao2521/AgentTraceMesh](https://github.com/qiaoqiao2521/AgentTraceMesh).
+**让 Agent 找回做过的事，而不是重新解释一遍。**
 
-Formerly **Codex & Claude History Viewer**. AgentTraceMesh focuses on local Agent conversation records: find conversations, trace original evidence, and carry useful context into the next task. It is independent of [OpsPAI/TraceMesh](https://github.com/OpsPAI/TraceMesh). Existing `cchv` commands, repository paths, data directories and preference keys remain compatible.
+Local-first history search, evidence recovery, reusable problem cases and cross-agent handoff.
 
-**Agent integration comes first:** retrieve work evidence, recover original requirements and later corrections, then hand selected context to an Agent for independent code review. The independent human trial (U1/M3) was cancelled by the user on 2026-10-01; it is no longer a release gate. Web reading and export previews remain available.
+[快速开始](#快速开始) · [核心能力](#核心能力) · [Agent-接入](#agent-接入) · [文档](#文档)
 
-**先实现，再独立验收。** 可以先用一般/低价模型完成主要代码，再用 AgentTraceMesh 找回你的需求原文、后续纠正和实现线索，交给高级模型在当前仓库逐项审查、提出必要优化。减少换模型时重讲背景的负担，让验收有原始需求可查。
+Python 3.11+ · 无需前端构建 · MIT License
 
-点击 **准备验收交接** → 搜索并选择用户完整消息及相关证据 → 预览、复制验收包 → 交给高级模型。CBC、AGY、mcode 和 ZCode 均可在支持的本地记录范围内选择原始需求与后续修订。验收包附带逐项核对提示词；AgentTraceMesh 不自动调用模型或判定完成。历史“测试通过”仍需结合当前代码核对。[使用步骤与边界](docs/model-review-handoff.md)
+---
 
-Local-first, dependency-free web viewer for **Codex CLI**, **Claude Code**, **CodeBuddy (cbc)**, **Gemini CLI**, **pi / Prime Agent**, **GitHub Copilot**, **ZCode**, **AGY CLI / Antigravity**, **OpenCode**, **OpenClaw**, and **Hermes** session history. Format-specific limits are shown explicitly.
+AgentTraceMesh 是面向 AI 编程 Agent 的本地历史证据与经验复用工具。它将散落在不同 CLI 和桌面客户端中的对话、需求、纠正、工具调用和结果整理为可检索、可回溯的记录，让下一次任务能够从已有经验继续。
 
-- Start with a project, then read conversations across Agent sources in one place
-- Retrieve editable [problem cases](docs/problem-cases.md): current judgment, corrections and next-task methods, with attributed evidence and explicit unknowns
-- Extract evidence-linked problem drafts with `compress`, preserve authored edits, and use `recall` to retrieve methods before falling back to a selected history source. See [problem compression and recall](docs/problem-compression.md).
-- Route current information gaps with `context`: skip retrieval when evidence is sufficient, reuse unchanged query receipts, and carry candidate locators into handoff. See [on-demand context recovery](docs/context-gap.md).
-- Use the optional [personal memory plugin](docs/memory-plugin.md), now maintained in TraceMesh: editable memories, corrections and commitments through the native DSH lifecycle. It does not require CM or add dependencies to the history reader.
-- Expand related-title groups without losing conversations; open revision-bound key-message hints for requests, proposals, failures and verification mentions
-- Adjust themes, text size, message visibility and source refresh in Settings
-- Search across sources by keyword, project and date; open matching messages with revision checks
-- Follow cross-source project/file history, inspect recorded patches and retain earlier failures
-- Select up to 5 evidence fragments for a revision-bound, masked Markdown/JSON handoff
-- Prepare a requirements-first review handoff for another model, keeping original user requests separate from historical completion claims
-- Inspect local source status and preview a sanitized diagnostic export
-- Filter messages by role, and search within a session (highlight + next/prev)
-- Sort sidebar by **start time**, **last activity**, or **value signal**
-- Audit badges per session: files touched, tool count, remote/test/deploy/debug activity, friction, outcome, value score
-- **⚡ Usage** panel: provider-reported token totals per day / project / session where available
-- **📰 Briefing** panel: daily work summary with highlights, blocked sessions, deliverables, and an optional LLM narrative
-- **🗒 Plans** panel: planning files (`task_plan.md` / `progress.md` / `findings.md`) near the session, read-only
-- Copy compact or standard agent handoffs with intent, constraints, changes, verification, remaining work, and evidence references — plus a themed markdown preview, rich-text copy, and `.md` / `.html` export
-- Highlight interruptions and common error outputs
+**不只是查看聊天记录，更重要的是找回原始需求、避免重复踩坑，并为下一次实现或验收提供证据。**
 
-> Not affiliated with OpenAI or Anthropic. “Codex” and “Claude” are trademarks of their respective owners.
+![AgentTraceMesh 历史阅读界面（已有截图）](docs/codex.png)
 
-![Codex UI screenshot](docs/codex.png)
+## 核心能力
 
-<details>
-<summary>More screenshots</summary>
+| 能力 | 能解决什么问题 |
+| --- | --- |
+| **历史检索** | 按项目、日期、关键词定位跨 Agent 会话、消息及工具记录，按需展开原文。 |
+| **证据追溯** | 找回用户原始要求、后续纠正、命令结果、文件变更线索及历史失败，保留来源和读取修订。 |
+| **问题压缩与召回** | 把一段排查过程整理成可编辑的问题案例，记录尝试、卡点、方法、适用条件和未知项；遇到类似问题时优先召回。 |
+| **按需上下文恢复** | 只有当前动作缺少依据时才找回上下文；区分该查项目、工具还是历史，复用未变化的查询回执。 |
+| **跨模型验收交接** | 将原始需求、后续修订和所选证据交给另一个模型，在当前代码上独立核验，而不是相信上一个模型的完成报告。 |
+| **活动复盘与素材整理** | 按日期回顾成果、阻塞与决策；查看可用的 Token 统计、跨槽位检索、工具使用记录，并导出所选素材。 |
 
-![Claude Code UI screenshot](docs/claudecode.png)
+另有独立安装的 [DSH 个人记忆插件](docs/memory-plugin.md)，用于维护可编辑的个人记忆、偏好与承诺。它不是历史阅读器的运行依赖。
 
-</details>
+## 一个典型工作流
 
-## Why
-
-Codex CLI and Claude Code both generate local, machine-readable transcripts (JSONL). This project turns those logs into a fast, searchable “history inbox” you can use to:
-
-- find past commands/patches/discussions quickly
-- audit tool failures and interruptions
-- compare sessions across days/projects
-- keep everything **local** (no uploads by default)
-
-Current checkout: **1.3.0-rc.3 candidate** with [project-first reading and settings](plans/project-reader-ux/progress.md). [Local CLI source expansion](plans/local-cli-sources/progress.md) remains included. Reuse engineering acceptance and current Agent-first policy: [history reuse plan](plans/history-reuse-product/progress.md). No independent human trial is pending; its cancellation does not claim human usability validation or publish a new release. Stable v1.2.0 remains available.
-
-## Quick start
-
-Requirements:
-
-- Python 3.11+ (standard library only)
-- A modern browser
-
-The optional DSH memory plugin has its own Node/DSH requirements and installation;
-see [plugin setup](plugins/dsh-companion-memory/README.md). The viewer and history CLI
-do not load it automatically.
-
-Run:
-
-```bash
-python3 app.py
+```mermaid
+flowchart LR
+    A["当前任务"] --> B{"缺少历史依据？"}
+    B -->|否| F["继续当前工作"]
+    B -->|是| C["召回案例或检索历史"]
+    C --> D["核对原始需求、纠正与证据"]
+    D --> E["整理材料 / 验收交接"]
+    E --> F
+    F --> G["独立验证当前代码"]
+    G --> H["沉淀可复用问题案例"]
 ```
 
-Open:
+例如，一般模型先实现功能，高级模型负责验收。通过 AgentTraceMesh 找回原始要求和后续纠正，选取相关证据生成验收包，再由接手模型阅读当前代码、差异和测试结果，逐项判断是否满足需求。
 
-- http://127.0.0.1:8787
+[跨模型验收完整步骤 →](docs/model-review-handoff.md)
 
-By default it reads:
+## 快速开始
 
-- Codex logs: `~/.codex/sessions`
-- Claude logs: `~/.claude/projects`
-- OpenClaw logs: `~/.openclaw/agents`
-- OpenCode state DB: auto-detected from `~/.local/share/opencode/opencode.db`
-- Hermes state DB: auto-detected from `~/.hermes/state.db` or `../hermes-agent/.hermes-home/state.db`
-
-Linux also discovers CodeBuddy, Gemini, pi/Prime, Copilot (including Snap), ZCode and AGY/Antigravity history. See [local CLI paths, configuration and capability limits](docs/local-cli-sources.md).
-
-Indexes (SQLite) are stored next to `app.py` (the repo folder) unless you set `--data-dir`.
-
-## Runtime systems
-
-- **Windows** runtime exposes `Windows` and `WSL`
-- **Linux / Ubuntu** runtime exposes `Linux`
-
-The UI follows the runtime platform instead of assuming Windows-only tabs.
-
-## Configuration
-
-Show all options:
+核心程序仅依赖 Python 3.11+ 标准库和现代浏览器。无需 Node.js、前端构建、向量数据库或模型 API。
 
 ```bash
-python3 app.py --help
-```
-
-## Documentation
-
-- [Project context](PROJECT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Decisions](docs/DECISIONS.md)
-- [Optional memory plugin and ownership](docs/memory-plugin.md)
-- [Active work](plans/)
-
-## Demo data (included)
-
-This repo includes a small set of **synthetic** Codex/Claude logs under `demo/` so you can try the UI without using your own transcripts.
-
-```bash
+git clone https://github.com/qiaoqiao2521/AgentTraceMesh.git
+cd AgentTraceMesh
 python3 app.py --demo --data-dir ./demo/.data
 ```
 
-Common examples:
+打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。
+
+演示模式使用仓库自带的合成会话与隔离缓存，不扫描私人历史。关闭演示进程后，使用真实本地历史：
 
 ```bash
-# Store indexes outside the repo (recommended)
-python3 app.py --data-dir ~/.cache/cchv
-
-# Bind to LAN (be careful: your logs may contain secrets)
-python3 app.py --host 0.0.0.0 --port 8787
-
-# Custom log locations (these are the *base dirs* that contain `sessions/` and `projects/`)
-python3 app.py --codex-dir ~/.codex --claude-dir ~/.claude --openclaw-dir ~/.openclaw
-
-# Explicit OpenCode state DB (optional; otherwise auto-detected)
-python3 app.py --opencode-state-db ~/.local/share/opencode/opencode.db
-
-# Explicit Hermes DB path (optional; otherwise auto-detected on Linux)
-python3 app.py --hermes-state-db ~/.hermes/state.db
-
-# Faster/slower auto-rescan (seconds)
-python3 app.py --scan-interval 2
+python3 app.py --data-dir ~/.cache/agenttracemesh
 ```
 
-### Ubuntu / Linux
+Web 界面提供按项目阅读、搜索、日简报、证据选择与交接预览。Linux 下还可通过 `/studio` 进入跨来源、跨槽位工作台（依赖本地可用的历史与派生缓存）。
 
-Run directly:
+<details>
+<summary>启动配置与桌面入口</summary>
 
 ```bash
-python3 app.py \
-  --codex-dir ~/.codex \
-  --claude-dir ~/.claude \
-  --openclaw-dir ~/.openclaw \
-  --opencode-state-db ~/.local/share/opencode/opencode.db \
-  --data-dir ~/.cache/cchv \
-  --host 127.0.0.1 \
-  --port 8787
+python3 app.py --help
+bash scripts/start-cchv.sh
+bash scripts/install-linux-desktop-entry.sh
 ```
 
-Or use the launcher:
+Windows 可使用 [PowerShell 启动脚本](scripts/start-cchv.ps1)，WSL 可使用 Linux 脚本。Linux 是已验证的稳定发行目标；Windows/WSL 保留兼容实现，不代表同等发布验收。
+
+原 `cchv` 命令、旧目录别名及偏好设置继续兼容。查看 [本地缓存](docs/local-cache.md) 和 [来源路径配置](docs/local-cli-sources.md)。
+
+![Claude Code 历史阅读界面（已有截图）](docs/claudecode.png)
+
+</details>
+
+## 支持的历史来源
+
+- **Codex CLI、Claude Code、CodeBuddy / cbc、Gemini CLI**
+- **pi、Prime Agent、GitHub Copilot、MiniMax Code / mcode**
+- **AGY CLI、Antigravity、ZCode、OpenCode**
+- **OpenClaw、Hermes**
+
+不同来源的存储格式与可用能力不同。浏览、检索、工具审计、完整消息导出及原生会话恢复并非对所有来源等价支持；未覆盖或部分覆盖的能力有明确返回状态。
+
+[各来源的发现路径、配置和能力边界](docs/local-cli-sources.md)
+
+## Agent 接入
+
+Agent 可直接使用无头 CLI 或 Python 接口，不必启动网页，也不需要通过 CM 中转。
+
+### 1. 检索并定位证据
+
+以下以已有本地 Codex 记录为例。先建立或更新派生索引，再搜索：
 
 ```bash
-chmod +x ./scripts/start-cchv.sh
-./scripts/start-cchv.sh
+python3 -m history_core --source codex \
+  --source-path ~/.codex/sessions \
+  --data-dir ~/.cache/agenttracemesh/reader refresh
+
+python3 -m history_core --source codex \
+  --source-path ~/.codex/sessions \
+  --data-dir ~/.cache/agenttracemesh/reader search --query "关键词" --brief
 ```
 
-The launcher now probes the repo path automatically in this order:
+根据返回的会话 ID、消息序号与索引修订按需展开，不必把全部历史塞进模型上下文。
 
-- explicit `REPO_DIR` / `CCHV_REPO_DIR`
-- repo-local launch from `scripts/`
-- `CCHV_WORKSPACE_ROOT` with the repo under `repos/AgentTraceMesh`
-- nearby workspace paths such as `./repos/AgentTraceMesh`
-- user-level fallbacks such as `~/.ductor/workspace/repos/AgentTraceMesh`
+### 2. 把一次排查沉淀为经验
 
-Legacy directory names `TraceMesh`, `tracemesh`, and `Codex-Claude-History-Viewer` remain supported.
+`compress` 提取问题草稿；Agent 或用户补充判断、适用条件及证据；`recall` 从当前问题出发，优先查已保存的案例，必要时回退到指定历史来源。
 
-Install a desktop entry on Ubuntu:
+[压缩与召回命令](docs/problem-compression.md) · [问题案例的数据与编辑方式](docs/problem-cases.md)
+
+### 3. 仅在需要时恢复上下文
 
 ```bash
-chmod +x ./scripts/install-linux-desktop-entry.sh
-./scripts/install-linux-desktop-entry.sh
+python3 -m history_core context --request demo/context-gap-request.json
 ```
 
-That writes:
+这是不读取私人历史的路由演示。实际任务通过显式来源与 `--retrieve` 检索，并传递回执抑制重复查询。
 
-- `~/.local/share/applications/codex-claude-history-viewer.desktop`
+[上下文恢复契约](docs/context-gap.md) · [程序集成](docs/CODEKIT-INTEGRATION.md)
 
-## Using the UI
+### 职责边界
 
-- **System**: switch between the runtime systems that are actually available.
-- **Source**: switch between Codex / Claude Code / OpenClaw / OpenCode / Hermes history. OpenCode and Hermes are read-only sources backed by their own SQLite state DBs.
-- **Browse**:
-  - **Sessions**: list individual sessions.
-  - **Projects**: group sessions by working directory (cwd), or by Hermes/OpenCode source for those sources.
-- **Sidebar sort**: top-right dropdown in the sessions list:
-  - `Start time` (default)
-  - `Last activity`
-  - `Value signal` — sessions with higher audit value score first (only meaningful for JSONL-backed sources: Codex / Claude Code / OpenClaw)
-- **Audit badges** (JSONL sources only): each session row shows compact chips summarising what the agent actually did — files touched, tool calls, remote/test/deploy/debug activity, friction (errors + retries + interrupts), outcome (✓ completed / ✗ errored / ⏸ interrupted / ? unknown), and a 0–100 value score. Hover any chip for details.
-- **Roles**: toggle user/assistant/system/developer/tool/other.
-- **Search**
-  - Left panel: keyword search across sessions + optional date range.
-  - Right panel: search within the opened session (highlight + ▲/▼ navigation).
-- **Error highlighting**
-  - User interruptions (e.g. `turn_aborted`) are highlighted.
-  - Common tool failures (HTTP 4xx/5xx, Traceback/Exception, `Status: error`, etc.) are highlighted.
-- **Insights row** (below the audit actions): **⚡ Usage** opens a token-usage
-  dashboard for the whole source with a range selector (7 days / 30 days /
-  all time); **📰 Briefing** opens a date-scoped work summary (highlights,
-  blocked sessions, deliverables, optional 🤖 LLM narrative); **🗒 Plans**
-  lists planning files (`task_plan.md` / `progress.md` / `findings.md`,
-  `docs/session-plans/*.md`) found near the current session's working
-  directory. Clicking a usage/briefing row opens that session.
-- **Handoff extras**: **👁 Preview** renders the handoff as themed markdown
-  (plain / card / Feishu card — theme persists), **📋 Rich** copies it as
-  rich text, **⬇ .md** / **⬇ .html** download standalone files.
+- **AgentTraceMesh**：历史轨迹、问题案例、证据定位、上下文恢复和交接。
+- **[SpecMesh](https://github.com/qiaoqiao2521/specmesh)**：当前仓库的项目规范、已确认事实与渐进索引。
+- **Agent / 宿主**：当前任务状态、执行权限、代码修改和实际验证。
 
-> Note: token usage for Codex/Claude is extracted during indexing (parser
-> v5/v4). On the first start after upgrading, existing sessions are re-parsed
-> once to backfill the usage columns.
+历史证据不是当前项目事实；交接不是执行授权；案例命中也不等于方法已在当前环境验证。TraceMesh 不自动执行原生 Agent 会话或替代验收。
 
-## Privacy & safety notes
+## 文档
 
-- Your local transcripts may contain sensitive info (API keys, file paths, proprietary code).
-- If you bind `--host 0.0.0.0`, anyone on your network may be able to access the UI. Prefer `127.0.0.1`.
-- Index files are local SQLite databases; this repo’s `.gitignore` excludes them.
+| 使用目标 | 入口 |
+| --- | --- |
+| 查询、阅读与复盘 | [来源配置](docs/local-cli-sources.md) · [检索语义](docs/search-semantics.md) · [按日活动](docs/daily-activity.md) · [Omni Studio](docs/omni-studio.md) |
+| 经验复用与上下文 | [问题案例](docs/problem-cases.md) · [压缩与召回](docs/problem-compression.md) · [上下文恢复](docs/context-gap.md) |
+| 交接与证据导出 | [模型验收](docs/model-review-handoff.md) · [活跃会话与纯素材](docs/active-read-snapshots.md) · [成果素材](docs/materials.md) · [原生会话引用](docs/native-session-contract.md) |
+| 插件与工程集成 | [个人记忆插件](docs/memory-plugin.md) · [插件安装](plugins/dsh-companion-memory/README.md) · [Skill](SKILL.md) · [集成接口](docs/CODEKIT-INTEGRATION.md) |
+| 开发与维护 | [项目定位](PROJECT.md) · [架构](docs/ARCHITECTURE.md) · [设计决策](docs/DECISIONS.md) · [任务计划](plans/) · [发行验证](docs/release-v1.2.0.md) |
 
-## Status
+## 隐私与运行边界
 
-`v1.1.0` adds the shared history core, explicit headless handoff CLI and human work overview alongside the prior candidate features. Real multi-device continuation and resident service milestones remain planned. Run `python3 app.py --version` to identify the checkout. The project is actively maintained; Agent history formats remain external contracts and may require parser updates as their producers evolve.
+原始会话和第三方原生数据库作为只读来源，索引保存在本地 SQLite 中。默认绑定 `127.0.0.1`，默认不上传会话、不调用外部模型。可选的联网 AI 审计需要显式配置。
 
-## License
+历史记录可能包含密钥、私人路径和源代码。分享前检查导出内容；常见秘密脱敏不等于完全匿名。不要在没有访问控制的网络上公开历史界面。
 
-MIT (see `LICENSE`).
+## 版本与许可
 
-## Workflow integration (v1.1.0)
+- 当前主线：`1.3.0-rc.3` 候选版本及其后续源码增量。源码功能与已安装版本需要分别确认。
+- 已验证的稳定发行：[`v1.2.0` Linux](docs/release-v1.2.0.md)。
+- 查看本地版本：`python3 app.py --version`。
 
-See [implementation boundaries and commands](docs/CODEKIT-INTEGRATION.md).
+原名 Codex & Claude History Viewer。与 OpsPAI/TraceMesh 无关，亦非 OpenAI、Anthropic 或其他来源厂商的官方产品。
 
-
-## 明确日期的无头复盘
-
-问“某一天做了什么”时，使用消息时间窗的 `python3 -m history_core activity --date 2026-09-27 --timezone Asia/Shanghai --sources codex,claude,mcode --data-dir ~/.cache/agenttracemesh/reader`。默认读缓存，显式加 `--refresh` 才增量解析；先看来源覆盖，再定点展开。参见[命令、覆盖与回退契约](docs/daily-activity.md)。网页日简报也按消息时间窗展示当天证据；完整复盘优先使用 activity 的刷新、分页与正文展开。
-
-## Linux independent delivery (v1.2.0)
-
-The default page shows progress, outcomes, blockers, decisions, next steps and evidence.
-Use **Search history and settings** for the detailed history tools. Historical completion
-and command results are never presented as verification of the current code.
-
-```bash
-python3 app.py --demo --data-dir ~/.cache/cchv
-python3 -m history_core --source codex --source-path /path/to/sessions --data-dir /path/to/cache refresh
-python3 -m history_core --source codex --source-path /path/to/sessions --data-dir /path/to/cache search --limit 20
-```
-
-Demo uses packaged synthetic sources and an isolated `demo-isolated` cache child; it does
-not discover private native databases. Machine pagination returns `index_revision`: pass
-it as `--index-revision` with subsequent `--offset` requests. A changed revision requires
-starting from offset 0. Search freshness remains explicitly unknown until a new refresh.
-
-`handoff SESSION_ID [--include-plans]` adds source identity, bounded source content revision,
-historical project claims, evidence baseline/unknowns and optional unverified plan-file
-candidates. JSONL source reads are capped at 2 MiB; truncated sources have unknown full
-revision. Native databases remain read-only, with provider-specific audit limits. There
-is no execution or new authorization in a handoff. Weak-session bulk cleanup is disabled.
-
-This release is validated on **Linux, Python 3.11/3.12**. Windows/WSL compatibility code
-remains present but is not newly certified. See [release validation and rollback](docs/release-v1.2.0.md).
-
-公众号写作素材：从所选证据整理成果卡，预览后下载或导出到本地内容仓，详见[使用说明](docs/materials.md)。
-
-[检索词法与摘录边界](docs/search-semantics.md)：大小写、字面字符、摘录顺序及修订变化说明。
-
-当前源码新增[活跃对话固定读取与纯素材](docs/active-read-snapshots.md)：目标 Codex 文件捕获、逐会话失败隔离和无提示词 `materials` 导出。既有安装包与 GUI 未因此自动升级。
+[MIT License](LICENSE)
