@@ -35,6 +35,10 @@ def _cases_main(argv):
     showing.add_argument('--format', choices=('json', 'markdown'), default='json')
     saving = commands.add_parser('save')
     saving.add_argument('--file', type=Path, required=True, help='Explicit JSON case input')
+    feedback = commands.add_parser('feedback', help='Build read-only cross-session rule recurrence candidates')
+    feedback.add_argument('--min-incidents', type=int, default=2)
+    feedback.add_argument('--min-similarity', type=float, default=0.40)
+    feedback.add_argument('--max-cases', type=int, default=1000)
     args = parser.parse_args(argv)
     from .problem_cases import get_case, list_cases, save_case
     try:
@@ -43,9 +47,13 @@ def _cases_main(argv):
                                 offset=args.offset, limit=args.limit)
         elif args.command == 'show':
             result = get_case(args.directory, args.case_id)
-        else:
+        elif args.command == 'save':
             data = json.loads(args.file.read_text(encoding='utf-8'))
             result = save_case(args.directory, data)
+        else:
+            from .rule_feedback import build_rule_feedback
+            result = build_rule_feedback(args.directory, min_incidents=args.min_incidents,
+                                         min_similarity=args.min_similarity, max_cases=args.max_cases)
         if args.command == 'show' and args.format == 'markdown':
             if result.get('case') is None:
                 print(json.dumps({**result, 'error': 'case_unavailable'}, ensure_ascii=False),
@@ -54,7 +62,7 @@ def _cases_main(argv):
             sys.stdout.write(result['markdown'])
         else:
             print(json.dumps(result, ensure_ascii=False))
-        return 0
+        return 1 if args.command == 'feedback' and result.get('partial') else 0
     except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
         print(json.dumps({'error': type(exc).__name__, 'detail': str(exc)},
                          ensure_ascii=False), file=sys.stderr)
