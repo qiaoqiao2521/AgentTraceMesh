@@ -337,7 +337,7 @@ def build_rule_feedback(directory=None, *, min_incidents=MIN_INCIDENTS,
                                "semantic_judgment": "not_performed"},
                 "incidents": incident_refs,
                 "observed_facts": [
-                    "各 incident 来自不同的 source/session 身份。",
+                    "各 incident 的 session_id 不同；同一 session 的跨 store/provider 副本已合并。",
                     "相同 session 的重复录制副本已合并，不计为独立 incident。",
                     "规则身份来自 Agent 声明，必须由 SpecMesh 对仓库、revision、路径和内容哈希重新核验。",
                     "规则事件与摩擦信号共现不证明规则导致失败。",
