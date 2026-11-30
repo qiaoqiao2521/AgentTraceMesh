@@ -74,6 +74,20 @@ python3 -m history_core --source codex --source-path /path/to/sessions --data-di
 `HistoryReader.compress(...)` 提供相同的只读程序接口；文件索引使用固定 SQLite 快照，
 原生来源沿用公开投影与读取前后修订校验。所有原始记录保持只读。
 
+## 跨会话规则反馈候选
+
+仅当已保存的本地问题案例包含完整的规则身份声明（repository、相对 path、完整 git revision、SHA-256 content hash）和明确摩擦证据时，才进行跨会话聚合：
+
+```bash
+python3 -m history_core cases --directory /path/to/problem-cases feedback --min-incidents 2 --min-similarity 0.40 > rule-feedback.json
+```
+
+该命令只读指定案例目录，不扫描 transcript、不打开项目仓库、不调用模型，也不写入候选文件。输出为 `history.rule-feedback.v1`，可显式保存后交给 SpecMesh 审查。相似度采用确定性的混合英文 token / 中文字符 bigram Jaccard 完全链接聚类，不是语义判断。
+
+同一 source/session/request anchor 的重复录制副本会合并；同一身份却出现不同请求指纹的副本整体排除。至少两个独立 session 才形成候选。缺失完整规则身份、部分案例、没有摩擦证据或相似度不足时不会被计入。
+
+候选状态固定为 `needs_review`。规则身份仍是 Agent 声明，根因与因果保持 unknown/not_established，回归状态为 not_run，补丁应用权限为 false。SpecMesh 必须独立核验仓库、历史 revision、文件路径和 SHA-256，不能把 Agent 声明当作已验证来源。
+
 ## 将案例证据交给 SpecMesh
 
 先用 `cases show CASE_ID` 展开完整案例，再选择原始 `message_index` / `text_offset`；
