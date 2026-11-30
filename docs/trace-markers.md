@@ -23,7 +23,7 @@ Claude 的原生 `Skill` 调用已经提供标记，不再重复声明。Codex �
 [[tracemesh:skill-trigger]] {"name":"example-skill","path":"/repo/skills/example/SKILL.md","version":"unknown"}
 ```
 
-可选 `content_hash` 是当时所读技能正文的 SHA-256，格式为 64 位十六进制。字段只接收 `name` 或同义 `skill`、`path`、`version` 与 `content_hash`；正文上限 2,048 字符。动态字段先做最小脱敏，再限为 128 字并标记截断。不要输出原始参数、秘密或整份技能正文。
+可选 `content_hash` 是当时所读技能正文的 SHA-256，格式为 64 位十六进制。若要绑定历史规则版本，可同时声明 `repository`（GitHub owner/repo）、完整 `git_revision`、仓库内相对 `path` 和 `content_hash`；可附加 Git blob SHA。身份字段必须完整，路径不能绝对化或包含遍历。此组字段仍是 Agent 声明（`unverified_claim`），不是 TraceMesh 对仓库的独立核验；只有 SpecMesh 后续核对历史 commit、blob 和当前工作区后，才可确认来源绑定。字段只接收 `name` 或同义 `skill`、`path`、`version`、`content_hash` 及完整身份组；正文上限 2,048 字符。动态字段先做最小脱敏，再限为 128 字并标记截断。不要输出原始参数、秘密或整份技能正文。
 
 该声明只在完整独立消息中识别。代码块示例、用户消息、工具返回和带说明的混合正文不会误记为触发。跨 SessionStart 或压缩后重复注入保留各自原生定位，不合并成一次虚构调用。
 

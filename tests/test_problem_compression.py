@@ -75,7 +75,7 @@ class ProblemCompressionTests(unittest.TestCase):
         self.message("修复部署流程")
         declared = {
             "kind": "skill", "event": "agent_declared", "name": "deploy-check",
-            "path": "/repo/skills/deploy-check/SKILL.md", "version": "v2",
+            "path": ".agents/skills/deploy-check/SKILL.md", "version": "v2",
             "content_hash": "A" * 64, "evidence_origin": "agent_marker",
             "repository": "qiaoqiao2521/ops", "git_revision": "B" * 40,
             "rule_identity_basis": "agent_declared", "rule_identity_status": "unverified_claim",
