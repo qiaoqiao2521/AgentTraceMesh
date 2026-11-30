@@ -97,6 +97,26 @@ def test_duplicate_recording_copies_do_not_inflate_independent_incidents():
         assert len(copied["case_ids"]) == 2
 
 
+def test_cross_provider_copies_of_same_native_session_do_not_inflate_count():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        codex = make_case("codex-copy", session="shared-session", store="codex-store")
+        claude = make_case("claude-copy", session="shared-session", store="claude-store")
+        for case in (codex, claude):
+            for row in case["evidence"]:
+                row["source"] = "codex" if case["id"] == "codex-copy" else "claude"
+        save(root, codex)
+        save(root, claude)
+        save(root, make_case("independent", session="independent-session"))
+        result = build_rule_feedback(root)
+        assert len(result["candidates"]) == 1
+        assert result["candidates"][0]["independent_incident_count"] == 2
+        copied = next(item for item in result["candidates"][0]["incidents"]
+                      if item["session_id"] == "shared-session")
+        assert copied["sources"] == ["claude", "codex"]
+        assert copied["duplicate_recording_copies"] == 1
+
+
 def test_different_rule_versions_do_not_aggregate():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

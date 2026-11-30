@@ -207,7 +207,9 @@ def _deduplicate_incidents(rows):
     """Collapse exact recording copies; conflicting same-session anchors are excluded."""
     by_base = defaultdict(list)
     for row in rows:
-        base = (row["source"], row["session_id"], row["request_anchor"])
+        # Session IDs and request anchors are provider-native; source/store copies
+        # of the same native recording must not inflate the independent count.
+        base = (row["session_id"], row["request_anchor"])
         by_base[base].append(row)
     unique, excluded, copies = [], [], 0
     for _, group in sorted(by_base.items()):
@@ -219,6 +221,7 @@ def _deduplicate_incidents(rows):
         merged = dict(first)
         merged["case_ids"] = sorted({item["case_id"] for item in group})
         merged["store_ids"] = sorted({item["store_id"] for item in group})
+        merged["sources"] = sorted({item["source"] for item in group})
         merged["duplicate_recording_copies"] = max(0, len(group) - 1)
         copies += merged["duplicate_recording_copies"]
         merged["rules"] = {}
@@ -302,7 +305,8 @@ def build_rule_feedback(directory=None, *, min_incidents=MIN_INCIDENTS,
                 incident_refs.append({
                     "incident_id": incident_id, "case_id": item["case_id"],
                     "case_ids": item["case_ids"], "source": item["source"],
-                    "store_ids": item["store_ids"], "session_id": item["session_id"],
+                    "sources": item["sources"], "store_ids": item["store_ids"],
+                    "session_id": item["session_id"],
                     "index_revision": item["index_revision"], "project": item["project"],
                     "request_anchor": item["request_anchor"],
                     "request_timestamp_ms": item["request_timestamp_ms"],
@@ -342,7 +346,7 @@ def build_rule_feedback(directory=None, *, min_incidents=MIN_INCIDENTS,
             })
     candidates.sort(key=lambda item: (item["rule_identity"]["repository"],
                                       item["rule_identity"]["path"], item["id"]))
-    conflict_groups = len({(item["source"], item["session_id"], item["request_anchor"])
+    conflict_groups = len({(item["session_id"], item["request_anchor"])
                            for item, _ in conflicts})
     return {
         "schema_version": SCHEMA_VERSION, "authorization": "context_only",
