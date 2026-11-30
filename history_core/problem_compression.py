@@ -89,7 +89,9 @@ def _trace_marker_payload(value):
     result = {"kind": kind, "event": redact_text(event)[:64]}
     for field, limit in (("name", 128), ("path", 512), ("version", 128),
                          ("evidence_origin", 128), ("hook_event", 64),
-                         ("tool_name", 128), ("request_status", 64)):
+                         ("tool_name", 128), ("request_status", 64),
+                         ("repository", 128), ("git_revision", 64), ("blob_sha", 64),
+                         ("rule_identity_basis", 64), ("rule_identity_status", 64)):
         item = value.get(field)
         if isinstance(item, str):
             safe = redact_text(item)
@@ -364,9 +366,20 @@ def _trace_events(messages, attempts):
                 "effect_assessment": "not_performed",
             }
             for field in ("content_hash", "hook_event", "tool_name", "request_status",
-                          "metadata_truncated", "truncated_fields"):
+                          "repository", "git_revision", "blob_sha", "rule_identity_basis",
+                          "rule_identity_status", "metadata_truncated", "truncated_fields"):
                 if field in safe:
                     event[field] = safe[field]
+            if (safe.get("kind") == "skill" and safe.get("rule_identity_status") == "unverified_claim"
+                    and safe.get("repository") and safe.get("git_revision")
+                    and safe.get("content_hash") and safe.get("path")
+                    and not any(safe.get(field + "_truncated") for field in ("path", "repository", "git_revision"))):
+                event["rule_identity"] = {
+                    "repository": safe["repository"], "path": safe["path"],
+                    "git_revision": safe["git_revision"], "content_hash": safe["content_hash"],
+                    "blob_sha": safe.get("blob_sha"),
+                    "basis": "agent_declared", "verification": "unverified_claim",
+                }
             if attempt:
                 event["attempt_ref"] = attempt["id"]
                 attempt.setdefault("trace_event_refs", []).append(identity)

@@ -77,6 +77,8 @@ class ProblemCompressionTests(unittest.TestCase):
             "kind": "skill", "event": "agent_declared", "name": "deploy-check",
             "path": "/repo/skills/deploy-check/SKILL.md", "version": "v2",
             "content_hash": "A" * 64, "evidence_origin": "agent_marker",
+            "repository": "qiaoqiao2521/ops", "git_revision": "B" * 40,
+            "rule_identity_basis": "agent_declared", "rule_identity_status": "unverified_claim",
         }
         self.message("declared deploy-check", "assistant", markers=[declared],
                      raw_ref={"line_no": 2, "record_id": "declared-record"})
@@ -100,6 +102,9 @@ class ProblemCompressionTests(unittest.TestCase):
         self.assertEqual(declared_event["event"], "agent_declared")
         self.assertEqual(declared_event["version"], "v2")
         self.assertEqual(declared_event["content_hash"], "a" * 64)
+        self.assertEqual(declared_event["rule_identity"]["repository"], "qiaoqiao2521/ops")
+        self.assertEqual(declared_event["rule_identity"]["git_revision"], "b" * 40)
+        self.assertEqual(declared_event["rule_identity"]["verification"], "unverified_claim")
         self.assertEqual(declared_event["raw_ref"]["line_no"], 2)
         self.assertEqual(declared_event["association"], "same_problem_segment_context")
         self.assertNotIn("attempt_ref", declared_event)
