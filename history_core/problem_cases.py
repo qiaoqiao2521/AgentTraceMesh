@@ -334,7 +334,7 @@ def _markdown(case, warnings):
             if not isinstance(event, dict):
                 continue
             fields = [
-                "事件：" + _display(event.get("kind", "unknown") + "/" + event.get("event", "unknown")),
+                "事件：" + _display(event.get("kind", "unknown")) + "/" + _display(event.get("event", "unknown")),
                 "名称：" + _display(event.get("name", "unknown")),
                 "路径：" + _display(event.get("path", "unknown")),
                 "版本：" + _display(event.get("version", "unknown")),
