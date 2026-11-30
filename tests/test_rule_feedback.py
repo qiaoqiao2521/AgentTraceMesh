@@ -159,6 +159,18 @@ def test_dissimilar_failures_are_not_clustered_together():
         assert result["candidates"] == []
 
 
+def test_corrupt_case_marks_packet_and_candidate_partial():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        save(root, make_case("one", session="session-1"))
+        save(root, make_case("two", session="session-2"))
+        (root / "broken.json").write_text("{", encoding="utf-8")
+        result = build_rule_feedback(root)
+        assert result["partial"] is True
+        assert result["candidates"][0]["source_packet_partial"] is True
+        assert result["candidates"][0]["source_packet_error_count"] == 1
+
+
 def test_output_contains_no_causal_or_patch_authority():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
