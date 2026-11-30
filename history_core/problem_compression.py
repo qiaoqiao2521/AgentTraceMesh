@@ -343,7 +343,8 @@ def _trace_events(messages, attempts):
             suffix = str(marker_index) if type(marker_index) is int else str(len(events))
             identity = f"t{message_index}-{suffix}"
             matched = attempts_by_message.get(message_index, [])
-            attempt = matched[0] if len(matched) == 1 else None
+            attempt = (matched[0] if len(matched) == 1 and safe["kind"] == "skill"
+                       and item.get("kind") == "tool_use" else None)
             event = {
                 "id": identity,
                 "kind": safe["kind"],
