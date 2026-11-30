@@ -75,6 +75,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 
 2026-11-22：[问题压缩与召回](plans/problem-compression-20261122/task_plan.md)。用户授权实现、提交并直接合并 PR #5，远端只保留 main；复用来源读取与案例存储，新增公开记录提炼、草稿保护和按问题优先召回。验证与交付范围见同目录进度；不代表本机已安装。
 
+2026-11-18新增：[全源跨槽位舒服搜索与 Studio 产品层](plans/omni-studio-product-layer-20261118/task_plan.md)。修复 CodeBuddy 0 字节文件阻断整源刷新的缺陷（79 会话已入索引），新增只读 `history_core omni`（`stores/search/radar/messages/vault`）与 Web `/studio` 产品工作台：自动穿透 AccountMesh 多槽位（`darring`/`576` 等），支持零关键词成事浏览、`|` 或搜索、项目路径子串过滤、跨槽位内联公开消息抽屉，以及对接每日三篇公众号（大厂更新 / HN 爆款 / 个人经验全景库）的选题工作台。既有 `/workspace` 与全部 Python/JS 契约回归通过，详见[使用说明](docs/omni-studio.md)。
+
 2026-11-07继续：[不限定角色搜索余量](plans/activity-cache-20261105/progress.md)。保持2秒预算，优化一/两词工具排名与摘录长度计算；全文、公开块、排名、分页与定位语义不变。已安装20ac3dd；目标搜索20个新进程P95 1.21秒、最大1.23秒，32次混合查询零失败/partial；164项相关回归通过，计时边界见同一进度。
 
 2026-11-07：[普通搜索查询成本修复](plans/activity-cache-20261105/progress.md)。本轮只修TraceMesh自身：角色/类型窄索引、候选分页后取会话JSON、中文工具词排名免整段lower复制；保持默认2秒。已安装46265ec；真实用户角色查询完整进程约0.15–0.18秒，不限定角色同词约1.94秒；159项相关回归通过，边界见进度。原矿包与知识沉淀由用户另行处理。

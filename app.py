@@ -164,6 +164,7 @@ class SourceBackend:
         ensure_fn=None,
         indexer_factory=None,
         read_only=False,
+        defer_initial_refresh=False,
     ):
         self.system = system
         self.source = source
@@ -197,12 +198,12 @@ class SourceBackend:
                 parser_version=parser_version,
                 recall_db_path=recall_db_path,
             )
-        if self.ensure_fn is None:
+        if self.ensure_fn is None and not defer_initial_refresh:
             try:
                 self._refresh_index_once()
             except (OSError, ValueError, sqlite3.Error):
                 pass
-        self._start_background_refresh(run_immediately=self.ensure_fn is not None)
+        self._start_background_refresh(run_immediately=self.ensure_fn is not None or defer_initial_refresh)
 
     def ensure_ready(self):
         if self.ensure_fn:
@@ -454,6 +455,9 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/history":
             self.path = "/index.html"
             return super().do_GET()
+        if parsed.path == "/studio":
+            self.path = "/studio.html"
+            return super().do_GET()
         if parsed.path in ("/", "/workspace"):
             self.path = "/workspace.html"
             return super().do_GET()
@@ -595,6 +599,66 @@ class Handler(SimpleHTTPRequestHandler):
         if endpoint == 'health':
             return self.send_json(health(self._source_backends, demo=self._demo,
                 system=self._runtime_system, version=Path(__file__).with_name('VERSION').read_text().strip()))
+        if endpoint in ('omni-stores', 'omni-search', 'omni-radar', 'omni-messages', 'wechat-studio'):
+            from history_core import omni
+            try:
+                demo_dir = None
+                if self._demo:
+                    sample_backend = next(iter(self._source_backends.values()), None)
+                    demo_dir = getattr(sample_backend, 'data_dir', None) if sample_backend else None
+                if endpoint == 'omni-stores':
+                    stores = omni.discover_omni_stores(demo_dir, demo=self._demo)
+                    return self.send_json({'stores': stores, 'total_stores': len(stores),
+                                           'total_sessions': sum(s['session_count'] for s in stores),
+                                           'demo': self._demo})
+                if endpoint == 'omni-search':
+                    start = parse_date_param(value('start'), end=False)
+                    end = parse_date_param(value('end'), end=True)
+                    if (value('start') and start is None) or (value('end') and end is None):
+                        raise ValueError('invalid_date')
+                    return self.send_json(omni.omni_search(
+                        query=value('q', ''),
+                        source=value('source', ''),
+                        slot=value('slot', ''),
+                        project=value('project', ''),
+                        topic=value('topic', ''),
+                        role=value('role', ''),
+                        sort=value('sort', 'value'),
+                        only_accomplished=value('accomplished', '') in ('1', 'true', 'yes'),
+                        start_ms=start,
+                        end_ms=end,
+                        limit=int(value('limit', 24) or 24),
+                        offset=int(value('offset', 0) or 0),
+                        demo=self._demo,
+                        data_dir=demo_dir,
+                        include_archives=value('archives', '') in ('1', 'true', 'yes'),
+                    ))
+                if endpoint == 'omni-radar':
+                    return self.send_json(omni.omni_radar(
+                        topic=value('topic', ''),
+                        limit=int(value('limit', 30) or 30),
+                        demo=self._demo,
+                        data_dir=demo_dir,
+                        include_archives=value('archives', '') in ('1', 'true', 'yes'),
+                    ))
+                if endpoint == 'omni-messages':
+                    return self.send_json(omni.omni_session_messages(
+                        value('store_key', ''),
+                        value('session', ''),
+                        offset=int(value('offset', 0) or 0),
+                        limit=int(value('limit', 80) or 80),
+                        query=value('q', ''),
+                        demo=self._demo,
+                        data_dir=demo_dir,
+                    ))
+                return self.send_json(omni.wechat_studio(
+                    category=value('category', ''),
+                    query=value('q', ''),
+                    demo=self._demo,
+                ))
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                code = reuse.error_code(exc)
+                return self.send_json({'error': code}, status=404 if code in ('session_not_found', 'store_not_found') else 400)
         selected_source = reuse.canonical_source(value('source') or None) if endpoint in ('sessions', 'key-messages') else None
         sources, errors = self._reuse_sources(requested_source=selected_source)
         try:
@@ -1090,6 +1154,7 @@ def main():
         ensure_fn=None,
         indexer_factory=None,
         read_only=False,
+        defer_initial_refresh=False,
     ):
         recall_db_path = None
         if system in ("windows", "linux") and source in ("codex", "claude"):
@@ -1111,6 +1176,7 @@ def main():
             ensure_fn=ensure_fn,
             indexer_factory=indexer_factory,
             read_only=read_only,
+            defer_initial_refresh=not args.demo,
         )
         flags = {'--' + source + '-dir', '--' + source + '-state-db', '--' + source + '-sessions-dir'}
         if source == 'codebuddy': flags.add('--cbc-dir')

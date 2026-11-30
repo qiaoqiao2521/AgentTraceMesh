@@ -19,7 +19,15 @@ def include_file(source, path):
     if source == 'mcode':
         return path.name == 'messages.jsonl'
     if source in ('claude', 'codebuddy'):
-        return not path.name.startswith('agent-')
+        if path.name.startswith('agent-'):
+            return False
+        if source == 'codebuddy':
+            try:
+                if path.is_file() and path.stat().st_size == 0:
+                    return False
+            except OSError:
+                pass
+        return True
     if source == 'openclaw':
         return path.parent.name == 'sessions'
     if source == 'gemini':

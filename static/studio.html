@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TraceMesh Studio · 工程记忆与公众号产品工作台</title>
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <div class="studio-app">
+    <header class="studio-topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">TM</div>
+        <div>
+          <h1>TraceMesh Studio <span class="brand-badge">产品层 v2</span></h1>
+          <p class="brand-sub">跨源全槽位对话检索 · AI 成事雷达 · 每日三篇公众号弹药工作台</p>
+        </div>
+      </div>
+      <div class="topbar-links">
+        <a href="http://127.0.0.1:8768/" target="_blank" rel="noopener noreferrer" class="ghost-link">🎨 436 公众号排版台 (:8768)</a>
+        <a href="/workspace" class="ghost-link">经典交接台</a>
+        <a href="/history" class="ghost-link">原始阅读器</a>
+      </div>
+    </header>
+
+    <section id="cockpitStrip" class="cockpit-strip" aria-label="全源数据态势">
+      <div class="kpi-card">
+        <span class="kpi-label">已接入来源与账号槽位</span>
+        <strong id="kpiStores" class="kpi-value">--</strong>
+        <span id="kpiStoresSub" class="kpi-sub">自动穿透 AccountMesh 多槽位</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">本机总对话沉淀</span>
+        <strong id="kpiSessions" class="kpi-value">--</strong>
+        <span id="kpiSessionsSub" class="kpi-sub">Codex / AGY / ZCode / OpenCode / mcode / CBC / Claude</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">AI 成事高价值会话</span>
+        <strong id="kpiAccomplished" class="kpi-value">--</strong>
+        <span id="kpiProjectsSub" class="kpi-sub">覆盖活跃工程项目 -- 个</span>
+      </div>
+      <div class="kpi-card accent">
+        <span class="kpi-label">个人经验精编弹药库</span>
+        <strong id="kpiVaultCount" class="kpi-value">--</strong>
+        <span id="kpi436Sub" class="kpi-sub">每日第 3 篇直供 · 436 状态检查中</span>
+      </div>
+    </section>
+
+    <div id="storePillsBar" class="store-pills-bar" aria-label="来源与槽位快筛"></div>
+
+    <nav class="studio-tabs" role="tablist" aria-label="产品层主功能">
+      <button id="tabWechat" type="button" class="studio-tab active" role="tab" aria-selected="true" data-tab="wechat">
+        📰 每日三篇公众号选题台 &amp; 个人经验库
+      </button>
+      <button id="tabSearch" type="button" class="studio-tab" role="tab" aria-selected="false" data-tab="search">
+        🔍 全源舒服搜索（支持 OR / 留空看成事 / 跨槽位）
+      </button>
+      <button id="tabRadar" type="button" class="studio-tab" role="tab" aria-selected="false" data-tab="radar">
+        🧭 AI 成事雷达（按项目盘点成果）
+      </button>
+    </nav>
+
+    <!-- TAB 1: DAILY 3-SLOT WECHAT STUDIO & PERSONAL EXPERIENCE VAULT -->
+    <section id="panelWechat" class="studio-panel" role="tabpanel" aria-labelledby="tabWechat">
+      <div class="three-slot-grid">
+        <article class="slot-column slot-tech">
+          <div class="slot-header">
+            <span class="slot-tag">每日第 1 篇 (09:20) · 大厂前沿更新</span>
+            <h2>Google / OpenAI / Claude 动态</h2>
+            <p class="slot-desc">直连 436 <code>AIHOT (:8088)</code> + 官方 RSS/Releases，围绕 Agent / Web / Linux 算清版本差量。</p>
+          </div>
+          <div id="slot1List" class="slot-feed-list"></div>
+        </article>
+
+        <article class="slot-column slot-hn">
+          <div class="slot-header">
+            <span class="slot-tag">每日第 2 篇 (15:20) · HN 与爆炸新闻</span>
+            <h2>HN 100+ / FreebieRadar 精选信息源</h2>
+            <p class="slot-desc">融合 <code>NewsNow</code> + <code>freebie-radar</code> 去噪科技信源（HNRSS、OpenRouter 新免费模型、V2EX、Solidot、PH）。</p>
+          </div>
+          <div id="slot2List" class="slot-feed-list"></div>
+        </article>
+
+        <article class="slot-column slot-exp highlight-slot">
+          <div class="slot-header">
+            <span class="slot-tag">每日第 3 篇 (21:20) · 主号三赛道个人经验</span>
+            <h2>Agent 工具链 · Web 产品 · Linux 运维</h2>
+            <p class="slot-desc">主号严格轮转三大核心赛道（47 篇精选 / 全库 93 篇）：<strong>只要用 AI 做成一件事就是硬核独占弹药！</strong></p>
+          </div>
+          <div id="slot3SummaryBox" class="slot3-summary-box"></div>
+        </article>
+      </div>
+
+      <section class="vault-section" aria-label="个人经验全景素材库">
+        <div class="vault-toolbar">
+          <div>
+            <h2>📚 个人实战经验与 AI 成事全景库 <span id="vaultCountBadge" class="count-pill">0 篇详案</span></h2>
+            <p class="muted">每篇均含：做成了什么事、原始痛点、AI 详细打通步骤、可复用 SOP、诚实边界与 TraceMesh 会话定位。</p>
+          </div>
+          <div class="vault-search-box">
+            <input id="vaultSearchInput" type="search" placeholder="搜经验库：如 Blender、死锁、ROS2、Colab、ControlMesh…" autocomplete="off">
+            <button id="vaultSearchBtn" type="button" class="btn-primary">筛选</button>
+          </div>
+        </div>
+
+        <div id="vaultCategoryChips" class="chip-row"></div>
+
+        <div class="vault-master-detail">
+          <div id="vaultCardList" class="vault-card-list"></div>
+          <aside id="vaultDetailPane" class="vault-detail-pane">
+            <p class="empty-hint">👈 点击左侧任意一条个人实战经验，查看完整拆解详案，并一键复制 Gemini Gem 写稿指令包（<code>material.md</code>）。</p>
+          </aside>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 2: COMFORTABLE OMNI SEARCH -->
+    <section id="panelSearch" class="studio-panel" role="tabpanel" aria-labelledby="tabSearch" hidden>
+      <form id="omniSearchForm" class="omni-search-card">
+        <div class="omni-query-bar">
+          <input id="omniQueryInput" type="search" placeholder="留空直接按『成事价值』浏览全部对话！支持 | 或搜索（如 blender | glb | threejs）、空格与搜索、-排除词" autocomplete="off">
+          <button type="submit" class="btn-primary btn-large">全源搜索</button>
+          <button id="omniResetBtn" type="button" class="btn-secondary">重置</button>
+        </div>
+
+        <div id="searchTopicChips" class="chip-row"></div>
+
+        <div class="omni-filter-grid">
+          <label>来源 / 账号槽位
+            <select id="omniSourceSelect">
+              <option value="">全部来源与槽位</option>
+            </select>
+          </label>
+          <label>项目名（支持模糊包含！）
+            <input id="omniProjectInput" type="text" placeholder="如：blender、ros2、TraceMesh" autocomplete="off">
+          </label>
+          <label>匹配角色
+            <select id="omniRoleSelect">
+              <option value="">全部公开记录</option>
+              <option value="user">仅看我的原话 (user)</option>
+              <option value="assistant">仅看助手交付 (assistant)</option>
+              <option value="tool">仅看工具执行证据 (tool)</option>
+            </select>
+          </label>
+          <label>排序方式
+            <select id="omniSortSelect">
+              <option value="value">🏆 成事价值优先（产物+深度）</option>
+              <option value="relevance">🎯 关键词相关度优先</option>
+              <option value="recent">🕒 最近活跃时间</option>
+              <option value="messages">💬 对话轮次深度</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="omni-toggles-row">
+          <label class="check-pill">
+            <input id="omniAccomplishedCheck" type="checkbox" checked>
+            <span>仅看实质成事会话（自动过滤 1–2 句测试噪音）</span>
+          </label>
+          <label class="check-pill">
+            <input id="omniArchivesCheck" type="checkbox">
+            <span>同时扫描早期归档大库（含轮转前的旧 Codex/Claude 会话，约慢 3–5 秒）</span>
+          </label>
+          <span id="omniSearchMeta" class="search-meta-text">准备就绪</span>
+        </div>
+      </form>
+
+      <div id="omniSearchResults" class="omni-results-grid"></div>
+      <div class="load-more-wrap">
+        <button id="omniMoreBtn" type="button" class="btn-secondary" hidden>加载更多会话</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI ACCOMPLISHMENT RADAR -->
+    <section id="panelRadar" class="studio-panel" role="tabpanel" aria-labelledby="tabRadar" hidden>
+      <div class="radar-header-bar">
+        <div>
+          <h2>🧭 本机 AI 成事项目版图</h2>
+          <p class="muted">按工程项目自动聚合所有做成的任务、交付文件与跨工具协作轨迹，快速挑出还没写过公众号的宝藏项目。</p>
+        </div>
+        <div id="radarTopicChips" class="chip-row"></div>
+      </div>
+      <div id="radarStatus" class="muted"></div>
+      <div id="radarClustersGrid" class="radar-clusters-grid"></div>
+    </section>
+  </div>
+
+  <!-- INLINE FULL CONVERSATION READER DRAWER -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="sessionDrawer" class="session-drawer" aria-label="完整对话阅读抽屉" hidden>
+    <header class="drawer-header">
+      <div>
+        <div id="drawerBadges" class="badge-row"></div>
+        <h2 id="drawerTitle">会话详情</h2>
+        <p id="drawerProject" class="muted"></p>
+      </div>
+      <button id="drawerCloseBtn" type="button" class="btn-secondary">✕ 关闭</button>
+    </header>
+    <div class="drawer-toolbar">
+      <input id="drawerFilterInput" type="search" placeholder="在当前对话内筛选关键词…" autocomplete="off">
+      <button id="drawerFilterBtn" type="button" class="btn-secondary">筛选</button>
+      <button id="drawerExtractBtn" type="button" class="btn-accent">⚡ 一键生成公众号经验素材包</button>
+    </div>
+    <div id="drawerFilesBar" class="drawer-files-bar"></div>
+    <section id="drawerDraftBox" class="drawer-draft-box" hidden>
+      <div class="draft-box-header">
+        <strong>📝 已从当前会话提取公众号素材草稿包（可编辑后直接复制喂给 Gem）</strong>
+        <div class="draft-actions">
+          <button id="drawerCopyDraftBtn" type="button" class="btn-primary">复制 Markdown</button>
+          <button id="drawerHideDraftBtn" type="button" class="btn-secondary">收起</button>
+        </div>
+      </div>
+      <textarea id="drawerDraftTextarea" rows="10"></textarea>
+    </section>
+    <div id="drawerMessages" class="drawer-messages"></div>
+    <footer class="drawer-footer">
+      <span id="drawerStatus" class="muted"></span>
+      <button id="drawerMoreBtn" type="button" class="btn-secondary" hidden>加载后续消息</button>
+    </footer>
+  </aside>
+
+  <div id="toastBar" class="toast-bar" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>

@@ -131,6 +131,10 @@ python3 -m history_core context --request demo/context-gap-request.json
 
 [上下文恢复契约](docs/context-gap.md) · [程序集成](docs/CODEKIT-INTEGRATION.md)
 
+### 4. 全源搜索与 Studio 产品工作台
+
+`python3 -m history_core omni {stores,search,radar,messages,vault}` 与浏览器 `http://127.0.0.1:8787/studio` 自动穿透多账号槽位，支持 `|` 或查询与零关键词成事雷达，并内建每日三篇公众号选题与个人经验弹药库。详见 [Omni Studio](docs/omni-studio.md)。
+
 ### 职责边界
 
 - **AgentTraceMesh**：历史轨迹、问题案例、证据定位、上下文恢复和交接。
@@ -164,3 +168,4 @@ python3 -m history_core context --request demo/context-gap-request.json
 原名 Codex & Claude History Viewer。与 OpsPAI/TraceMesh 无关，亦非 OpenAI、Anthropic 或其他来源厂商的官方产品。
 
 [MIT License](LICENSE)
+
