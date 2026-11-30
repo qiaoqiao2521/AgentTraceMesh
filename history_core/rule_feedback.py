@@ -8,6 +8,7 @@ the repository, historical revision, path and content hash.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections import Counter, defaultdict
 

@@ -376,8 +376,9 @@ def _trace_events(messages, attempts):
                     and not any(safe.get(field + "_truncated") for field in ("path", "repository", "git_revision"))):
                 event["rule_identity"] = {
                     "repository": safe["repository"], "path": safe["path"],
-                    "git_revision": safe["git_revision"], "content_hash": safe["content_hash"],
-                    "blob_sha": safe.get("blob_sha"),
+                    "git_revision": safe["git_revision"].lower(),
+                    "content_hash": safe["content_hash"].lower(),
+                    "blob_sha": safe["blob_sha"].lower() if "blob_sha" in safe else None,
                     "basis": "agent_declared", "verification": "unverified_claim",
                 }
             if attempt:

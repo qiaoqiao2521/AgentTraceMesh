@@ -22,7 +22,7 @@ _DECLARED_FIELDS = {'name', 'skill', 'path', 'version', 'content_hash',
                     'repository', 'git_revision', 'blob_sha'}
 _SHA256 = re.compile(r'[0-9a-fA-F]{64}\Z')
 _GIT_OID = re.compile(r'(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\Z')
-_REPOSITORY = re.compile(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}\Z')
+_REPOSITORY = re.compile(r'(?!\.{1,2}/)[A-Za-z0-9_.-]{1,100}/(?!\.{1,2}\Z)[A-Za-z0-9_.-]{1,100}\Z')
 
 
 def _text_field(marker, key, value):
