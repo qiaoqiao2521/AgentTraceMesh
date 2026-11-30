@@ -320,6 +320,8 @@ def build_rule_feedback(directory=None, *, min_incidents=MIN_INCIDENTS,
                       for i in range(len(cluster)) for j in range(i + 1, len(cluster))]
             candidates.append({
                 "id": candidate_id, "status": "needs_review",
+                "source_packet_partial": bool(errors),
+                "source_packet_error_count": len(errors),
                 "reason": "同一条 Agent 声明的规则身份在多个独立 session 中与相似受阻/失败信号共现；尚未核验历史来源，也未建立因果。",
                 "rule_identity": identity, "rule_identity_verification": "unverified_claim",
                 "independent_incident_count": len(session_ids),
