@@ -18,8 +18,11 @@ LEARNING_OUTPUT_STYLE_PREFIX = (
 DECLARED_MARKER_PREFIX = '[[tracemesh:skill-trigger]] '
 DECLARATION_CHARS = 2048
 FIELD_CHARS = 128
-_DECLARED_FIELDS = {'name', 'skill', 'path', 'version', 'content_hash'}
+_DECLARED_FIELDS = {'name', 'skill', 'path', 'version', 'content_hash',
+                    'repository', 'git_revision', 'blob_sha'}
 _SHA256 = re.compile(r'[0-9a-fA-F]{64}\Z')
+_GIT_OID = re.compile(r'(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\Z')
+_REPOSITORY = re.compile(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}\Z')
 
 
 def _text_field(marker, key, value):
@@ -109,6 +112,28 @@ def declared_skill_markers(role, text):
     marker = _skill_marker(name or skill, 'agent_declared', 'agent_marker', **fields)
     if content_hash is not None:
         marker['content_hash'] = content_hash.lower()
+    identity_fields = ('repository', 'git_revision', 'blob_sha')
+    identity_present = any(key in value for key in identity_fields)
+    if identity_present:
+        repository = value.get('repository')
+        git_revision = value.get('git_revision')
+        blob_sha = value.get('blob_sha')
+        relative_path = fields['path']
+        parts = relative_path.split('/') if isinstance(relative_path, str) else []
+        if (not isinstance(repository, str) or not _REPOSITORY.fullmatch(repository)
+                or not isinstance(git_revision, str) or not _GIT_OID.fullmatch(git_revision)
+                or not isinstance(content_hash, str) or not _SHA256.fullmatch(content_hash)
+                or not relative_path or relative_path == 'unknown' or len(relative_path) > FIELD_CHARS
+                or relative_path.startswith('/') or '\\' in relative_path or ':' in relative_path
+                or any(part in ('', '.', '..', '.git') for part in parts)
+                or (blob_sha is not None and
+                    (not isinstance(blob_sha, str) or not _GIT_OID.fullmatch(blob_sha)))):
+            return []
+        marker.update(repository=redact_text(repository), git_revision=git_revision.lower(),
+                      rule_identity_basis='agent_declared',
+                      rule_identity_status='unverified_claim')
+        if blob_sha is not None:
+            marker['blob_sha'] = blob_sha.lower()
     return [marker]
 
 

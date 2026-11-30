@@ -13,7 +13,8 @@ FIELD_CHARS = 128
 PATH_CHARS = 512
 CWD_CHARS = 2048
 _MARKER_FIELDS = ('kind', 'event', 'name', 'path', 'version', 'content_hash',
-                  'evidence_origin', 'hook_event')
+                  'evidence_origin', 'hook_event', 'repository', 'git_revision',
+                  'blob_sha', 'rule_identity_basis', 'rule_identity_status')
 _RAW_REF_FIELDS = ('line_no', 'record_id', 'parent_message_id', 'json_pointer')
 
 

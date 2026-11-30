@@ -95,6 +95,30 @@ class TraceMarkerTests(unittest.TestCase):
         self.assertEqual(marker['evidence_origin'], 'agent_marker')
         self.assertEqual(declared_skill_markers('assistant', ' \n' + text + '\n '), [marker])
 
+    def test_declared_rule_identity_requires_complete_safe_claim_and_remains_unverified(self):
+        fields = {
+            "name": "deploy-check", "path": ".agents/skills/deploy-check/SKILL.md",
+            "version": "v2", "repository": "qiaoqiao2521/ops",
+            "git_revision": "A" * 40, "content_hash": "B" * 64, "blob_sha": "C" * 40,
+        }
+        marker, = declared_skill_markers("assistant", self.declaration(**fields))
+        self.assertEqual(marker["repository"], "qiaoqiao2521/ops")
+        self.assertEqual(marker["git_revision"], "a" * 40)
+        self.assertEqual(marker["content_hash"], "b" * 64)
+        self.assertEqual(marker["blob_sha"], "c" * 40)
+        self.assertEqual(marker["rule_identity_basis"], "agent_declared")
+        self.assertEqual(marker["rule_identity_status"], "unverified_claim")
+        for changed in (
+            {"git_revision": "short"}, {"repository": "../escape"},
+            {"path": "../skills/deploy-check/SKILL.md"},
+            {"path": "/repo/skills/deploy-check/SKILL.md"},
+            {"content_hash": "not-a-hash"}, {"blob_sha": "bad"},
+        ):
+            invalid = dict(fields)
+            invalid.update(changed)
+            with self.subTest(changed=changed):
+                self.assertEqual(declared_skill_markers("assistant", self.declaration(**invalid)), [])
+
     def test_skill_alias_and_missing_declared_path_version_remain_unknown(self):
         marker, = declared_skill_markers('assistant', self.declaration(skill='tool-reuse'))
         self.assertEqual(marker['name'], 'tool-reuse')
