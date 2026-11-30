@@ -42,6 +42,8 @@ python3 -m history_core --source claude --source-path ~/.claude/projects --data-
 
 输出只含白名单标记与定位，不导出隐藏上下文、推理或原始工具参数。`coverage=recorded_markers_only`、`partial=true`、`uncaptured_triggers_possible=true` 明确说明捕获边界；`effect_assessment=not_performed` 明确说明未评价作用。其他来源不支持时显式报错。
 
+问题压缩器会在所选公开消息窗口内保留这些标记为 `trace_events`，并把与同一工具消息对应的事件链接到相应 attempt。仅处于同一问题段的声明保留为上下文关联，不推断因果；缺少历史版本时继续标记 unknown。覆盖仍为 `recorded_markers_only`，未观察到标记不证明未使用，效果评估仍为 `not_performed`。
+
 后续 Agent 用标记定位会话，再通过 [message](search-semantics.md#从搜索直接展开消息) 阅读所需公开调用、返回及纠正。它可以分析前因后果，判断是否值得在原技能仓库调优；TraceMesh 本次接口不提取结论、不写反馈库、不自动调优。
 
 ## Codex 大文件投影

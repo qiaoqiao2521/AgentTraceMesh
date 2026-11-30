@@ -15,6 +15,7 @@ from .evidence import _redact, redact_indexed_window, redact_text
 from .indexed_materials import _source_capture
 from .message_ordinals import ordered_message_ids_sql
 from .messages import BODY_PAGE_CHARS, METADATA_CHARS, _display_metadata, _object
+from .markers import MARKER_SOURCES, marker_rows
 from .projection import PLACEHOLDER
 from .providers import uses_message_index
 from .reuse import query_budget
@@ -78,6 +79,50 @@ def _capture_metadata(raw):
     return result
 
 
+def _trace_marker_payload(value):
+    """Keep only redacted, source-located marker fields; never export trace context."""
+    if not isinstance(value, dict):
+        return None
+    kind, event = value.get("kind"), value.get("event")
+    if kind not in ("skill", "output_style") or not isinstance(event, str) or not event:
+        return None
+    result = {"kind": kind, "event": redact_text(event)[:64]}
+    for field, limit in (("name", 128), ("path", 512), ("version", 128),
+                         ("evidence_origin", 128), ("hook_event", 64),
+                         ("tool_name", 128), ("request_status", 64)):
+        item = value.get(field)
+        if isinstance(item, str):
+            safe = redact_text(item)
+            result[field] = safe[:limit]
+            if value.get(field + "_truncated") is True or len(safe) > limit:
+                result[field + "_truncated"] = True
+    content_hash = value.get("content_hash")
+    if isinstance(content_hash, str) and re.fullmatch(r"[0-9a-fA-F]{64}", content_hash):
+        result["content_hash"] = content_hash.lower()
+    raw_ref = value.get("raw_ref")
+    if isinstance(raw_ref, dict):
+        safe_ref = {}
+        line_no = raw_ref.get("line_no")
+        if type(line_no) is int and line_no > 0:
+            safe_ref["line_no"] = line_no
+        for field in ("record_id", "parent_message_id", "json_pointer"):
+            item = raw_ref.get(field)
+            if isinstance(item, str):
+                safe_ref[field] = redact_text(item)[:512]
+        if safe_ref:
+            result["raw_ref"] = safe_ref
+    marker_index = value.get("marker_index")
+    if type(marker_index) is int and marker_index >= 0:
+        result["marker_index"] = marker_index
+    if value.get("metadata_truncated") is True:
+        result["metadata_truncated"] = True
+    truncated_fields = value.get("truncated_fields")
+    if isinstance(truncated_fields, list):
+        result["truncated_fields"] = [redact_text(item)[:64] for item in truncated_fields
+                                      if isinstance(item, str)][:16]
+    return result
+
+
 def _indexed_page(indexer, session_id, start, limit):
     """Number lightweight keys first, then redact only selected public bodies."""
     with query_budget(indexer) as conn:
@@ -94,6 +139,13 @@ def _indexed_page(indexer, session_id, start, limit):
         more, selected = len(selected) > limit, selected[:limit]
         positions = {row["id"]: row["message_index"] for row in selected}
         messages = []
+        marker_coverage = {
+            "source": indexer.source,
+            "status": "recorded_markers_only" if indexer.source in MARKER_SOURCES else "not_instrumented",
+            "observed_in_window": 0,
+            "absence_is_not_proof": True,
+            "effect_assessment": "not_performed",
+        }
         if selected:
             conn.create_function("hv_compress_chars", 1, lambda value: len(value or ""), deterministic=True)
             conn.create_function("hv_compress_window", 3, redact_indexed_window, deterministic=True)
@@ -122,6 +174,19 @@ def _indexed_page(indexer, session_id, start, limit):
                     "tool_summary": _redact(_object(row["tool_summary_json"])),
                     "tool_summary_truncated": bool(row["tool_summary_truncated"]),
                 })
+            if indexer.source in MARKER_SOURCES and messages:
+                by_index = {item["message_index"]: item for item in messages}
+                for marker in marker_rows(
+                    conn, indexer.source, session_id=session_id,
+                    message_index_start=min(by_index), message_index_end=max(by_index) + 1,
+                ):
+                    message = by_index.get(marker.get("message_index"))
+                    if message is None:
+                        continue
+                    safe_marker = _trace_marker_payload(marker)
+                    if safe_marker is not None:
+                        message.setdefault("trace_markers", []).append(safe_marker)
+                        marker_coverage["observed_in_window"] += 1
     messages.sort(key=lambda item: item["message_index"])
     provider = getattr(indexer, "_coverage", {}).get(session_id, {})
     coverage = {"content_status": provider.get("content_status", "unknown"),
@@ -132,7 +197,7 @@ def _indexed_page(indexer, session_id, start, limit):
     return messages, more, selected[-1]["message_index"] + 1 if more else None, {
         "project": redact_text(str(session["cwd"] or "unknown")),
         "source_capture": _capture_metadata(session["metadata"]),
-        "source_coverage": coverage, "reasons": errors,
+        "source_coverage": coverage, "trace_marker_coverage": marker_coverage, "reasons": errors,
     }
 
 
@@ -167,6 +232,9 @@ def _native_page(indexer, session_id, start, limit):
         "source_capture": {"status": "not_applicable_native_projection"},
         "source_coverage": {"public_projection": "timestamped_native_public_records",
                             "tool_call_identity": "not_exposed_by_existing_renderer"},
+        "trace_marker_coverage": {"source": indexer.source, "status": "not_instrumented",
+                                  "observed_in_window": 0, "absence_is_not_proof": True,
+                                  "effect_assessment": "not_performed"},
         "reasons": errors,
     }
 
@@ -242,6 +310,7 @@ def _attempts(messages, all_messages):
         consumed.update(entry["message_index"] for entry in items)
         summary = (call or output).get("tool_summary") or {}
         result.append({
+            "id": f"a{len(result)}",
             "tool": _short(summary.get("name") or "unknown", 80), "call_id": item.get("call_id"),
             "call_message_index": call["message_index"] if call else None,
             "result_message_indexes": [output["message_index"]] if output else [],
@@ -252,6 +321,56 @@ def _attempts(messages, all_messages):
             "current_verification": "not_performed", "task_success": "unknown",
         })
     return result
+
+
+def _trace_events(messages, attempts):
+    """Link markers to the same recorded tool message, never infer causal effect."""
+    attempts_by_message = {}
+    for attempt in attempts:
+        message_index = attempt.get("call_message_index")
+        if type(message_index) is int:
+            attempts_by_message.setdefault(message_index, []).append(attempt)
+    events, evidence_refs = [], {}
+    for item in messages:
+        message_index = item.get("message_index")
+        if type(message_index) is not int:
+            continue
+        for marker in item.get("trace_markers", []):
+            safe = _trace_marker_payload(marker)
+            if safe is None:
+                continue
+            marker_index = safe.get("marker_index")
+            suffix = str(marker_index) if type(marker_index) is int else str(len(events))
+            identity = f"t{message_index}-{suffix}"
+            matched = attempts_by_message.get(message_index, [])
+            attempt = matched[0] if len(matched) == 1 else None
+            event = {
+                "id": identity,
+                "kind": safe["kind"],
+                "event": safe["event"],
+                "name": safe.get("name", "unknown"),
+                "path": safe.get("path", "unknown"),
+                "version": safe.get("version", "unknown"),
+                "evidence_origin": safe.get("evidence_origin", "unknown"),
+                "message_index": message_index,
+                "message_role": item.get("role", "unknown"),
+                "message_kind": item.get("kind", "unknown"),
+                "raw_ref": safe.get("raw_ref", {}),
+                "evidence": [f"m{message_index}"],
+                "association": "same_tool_message" if attempt else "same_problem_segment_context",
+                "causal_attribution": "not_established",
+                "effect_assessment": "not_performed",
+            }
+            for field in ("content_hash", "hook_event", "tool_name", "request_status",
+                          "metadata_truncated", "truncated_fields"):
+                if field in safe:
+                    event[field] = safe[field]
+            if attempt:
+                event["attempt_ref"] = attempt["id"]
+                attempt.setdefault("trace_event_refs", []).append(identity)
+            events.append(event)
+            evidence_refs.setdefault(message_index, []).append(identity)
+    return events, evidence_refs
 
 
 def _context_candidates(boundary, attempts, stopping):
@@ -305,12 +424,15 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
     segment_identity = [identity[key] for key in ("source", "store_id", "session_id")]
     segment_identity.extend(["request" if request else "continuation", anchor if request else first["message_index"]])
     digest = hashlib.sha256(json.dumps(segment_identity, ensure_ascii=False).encode()).hexdigest()[:32]
+    attempts = _attempts(messages, all_messages)
+    trace_events, trace_event_refs = _trace_events(messages, attempts)
     evidence, requirements, evolution, signals, stop_candidates = [], [], [], [], []
     omitted = []
     for item in messages:
         index, role, kind, text = item["message_index"], item["role"], item["kind"], item["text"]
         if (role == "assistant" and kind not in ("tool_use", "tool_result")
-                and item is not last and not any(pattern.search(text) for pattern in (_FRICTION, _COMPLETION, _WAIT, _SOLUTION))):
+                and item is not last and not item.get("trace_markers")
+                and not any(pattern.search(text) for pattern in (_FRICTION, _COMPLETION, _WAIT, _SOLUTION))):
             omitted.append(index)
             continue
         ref = f"m{index}"
@@ -328,6 +450,8 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
                  "redacted": True, "current_verification": "not_performed"}
         if item.get("tool_summary"):
             entry["tool_summary"] = _visible_summary(item["tool_summary"])
+        if trace_event_refs.get(index):
+            entry["trace_event_refs"] = trace_event_refs[index]
         evidence.append(entry)
         event_kind = kind
         focus = None
@@ -365,7 +489,6 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
                           "text_offset_basis": item["text_offset_basis"],
                           "focus_signal": focus["kind"] if focus else None,
                           "evidence": [ref], "replaces": []})
-    attempts = _attempts(messages, all_messages)
     reasons = list(source_info["reasons"])
     if request is None:
         reasons.append("request_anchor_outside_window_or_unclear")
@@ -400,6 +523,10 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
                   "avoid": ["不要把助手完成声明、工具成功状态或时间先后当作任务完成与因果证明。"],
                   "unknowns": ["根因", "已证实的解决办法", "当前环境适用性"]},
         "evidence": evidence, "attempts": attempts, "signals": signals,
+        "trace_events": trace_events,
+        "trace_marker_coverage": {**source_info.get("trace_marker_coverage", {
+            "status": "unknown", "absence_is_not_proof": True,
+            "effect_assessment": "not_performed"}), "observed_in_case": len(trace_events)},
         "context_candidates": _context_candidates(boundary, attempts, stop_candidates),
         "stopping": {"reason": "unknown", "candidates": stop_candidates,
                      "boundary": "page_end" if last_group and page_more else "indexed_end" if last_group else "next_request"},
@@ -462,7 +589,9 @@ def compress(indexer, session_id, *, source, store_id, index_revision, start=0, 
                      "last_message_index": messages[-1]["message_index"] if messages else None,
                      "message_count": len(messages), "source_coverage": info["source_coverage"],
                      "reasons": info["reasons"]},
-        "source_capture": capture, "freshness": "unknown", "redacted": True,
+        "source_capture": capture, "trace_marker_coverage": info.get("trace_marker_coverage", {
+            "status": "unknown", "absence_is_not_proof": True, "effect_assessment": "not_performed"}),
+        "freshness": "unknown", "redacted": True,
         "limits": {"max_messages": MAX_MESSAGES, "requested_messages": limit,
                    "body_page_chars": BODY_PAGE_CHARS, "excerpt_chars": EXCERPT_CHARS,
                    "tool_metadata_chars": METADATA_CHARS},
@@ -473,7 +602,9 @@ def compress(indexer, session_id, *, source, store_id, index_revision, start=0, 
             "消息被截断时按 evidence.next_text_offset 展开；隐藏块和未支持的来源内容不在覆盖内。",
             "无明确信号的中间助手解释可省略；省略序号保留在 compression.omitted_non_signal_message_indexes。",
             "工具调用仅按同页同问题的唯一完整 call ID 配对；结果成功不等于任务成功。",
-            "查询和生成不会执行历史命令、调用模型或写入案例文件。",
+            "trace_events 只记录已捕获的 Skill/规则标记；same_tool_message 是同一记录关联，same_problem_segment_context 只是上下文，不证明因果或效果。",
+            "未观察到 marker 不证明未使用 Skill；没有历史版本哈希时保留 unknown，不用当前文件补写。",
+            "查询和生成不会执行历史命令、调用模型或写入案例文件。"
         ],
         "redaction_notice": "Common secret spans are masked; this is not complete anonymisation.",
     }

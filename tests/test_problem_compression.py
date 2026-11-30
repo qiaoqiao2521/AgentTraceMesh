@@ -25,12 +25,19 @@ class ProblemCompressionTests(unittest.TestCase):
                                      "VALUES('chosen','Synthetic','/fixture',1,999,0)")
         self.position = 0
 
-    def message(self, text, role="user", kind="message", *, call_id=None, summary=None):
+    def message(self, text, role="user", kind="message", *, call_id=None, summary=None,
+                markers=None, raw_ref=None):
+        metadata = {}
+        if call_id:
+            metadata["tool_call_id"] = call_id
+        if markers:
+            metadata["trace_markers"] = markers
+        if raw_ref:
+            metadata["raw_ref"] = raw_ref
         with self.indexer.conn:
             self.indexer.conn.execute("INSERT INTO messages(session_id,ts_ms,role,kind,text,activity_meta_json,tool_summary_json) "
                 "VALUES('chosen',?,?,?,?,?,?)", (self.position + 1, role, kind, text,
-                    json.dumps({"tool_call_id": call_id}) if call_id else "{}",
-                    json.dumps(summary) if summary else None))
+                    json.dumps(metadata), json.dumps(summary) if summary else None))
         index = self.position
         self.position += 1
         return index
@@ -63,6 +70,86 @@ class ProblemCompressionTests(unittest.TestCase):
         self.assertEqual(repeated['kind'], 'tool')
         self.assertEqual(repeated['evidence'], ['m1', 'm2', 'm3', 'm4'])
         self.assertNotIn('DO_NOT_RUN_THIS', json.dumps(repeated))
+
+    def test_skill_trace_markers_survive_compression_with_noncausal_associations(self):
+        self.message("修复部署流程")
+        declared = {
+            "kind": "skill", "event": "agent_declared", "name": "deploy-check",
+            "path": "/repo/skills/deploy-check/SKILL.md", "version": "v2",
+            "content_hash": "A" * 64, "evidence_origin": "agent_marker",
+        }
+        self.message("declared deploy-check", "assistant", markers=[declared],
+                     raw_ref={"line_no": 2, "record_id": "declared-record"})
+        self.message("run deploy", "tool", "tool_use", call_id="cmd-1", summary={"name": "shell"})
+        self.message("failed", "tool", "tool_result", call_id="cmd-1",
+                     summary={"name": "shell", "exit_code": 1})
+        self.message("不对，还是没有用，需要检查技能", "user")
+        invocation = {
+            "kind": "skill", "event": "invocation_requested", "name": "deploy-check",
+            "path": "unknown", "version": "unknown", "evidence_origin": "native_tool_call",
+        }
+        self.message("Tool use: Skill", "tool", "tool_use", call_id="skill-1",
+                     summary={"name": "Skill"}, markers=[invocation],
+                     raw_ref={"line_no": 6, "record_id": "skill-record"})
+        self.message("loaded", "tool", "tool_result", call_id="skill-1",
+                     summary={"name": "Skill", "exit_code": 0})
+
+        case = self.packet()["cases"][0]
+        self.assertEqual(len(case["trace_events"]), 2)
+        declared_event, invoked_event = case["trace_events"]
+        self.assertEqual(declared_event["event"], "agent_declared")
+        self.assertEqual(declared_event["version"], "v2")
+        self.assertEqual(declared_event["content_hash"], "a" * 64)
+        self.assertEqual(declared_event["raw_ref"]["line_no"], 2)
+        self.assertEqual(declared_event["association"], "same_problem_segment_context")
+        self.assertNotIn("attempt_ref", declared_event)
+        self.assertEqual(invoked_event["event"], "invocation_requested")
+        self.assertEqual(invoked_event["association"], "same_tool_message")
+        attempt = next(item for item in case["attempts"] if item["id"] == invoked_event["attempt_ref"])
+        self.assertEqual(attempt["status"], "ok")
+        self.assertEqual(attempt["trace_event_refs"], [invoked_event["id"]])
+        failed = next(item for item in case["attempts"] if item["status"] == "error")
+        self.assertEqual(failed.get("trace_event_refs", []), [])
+        self.assertEqual(invoked_event["causal_attribution"], "not_established")
+        self.assertEqual(invoked_event["effect_assessment"], "not_performed")
+        self.assertEqual(case["trace_marker_coverage"]["status"], "recorded_markers_only")
+        self.assertEqual(case["trace_marker_coverage"]["observed_in_case"], 2)
+        self.assertIn("trace_event_refs", next(item for item in case["evidence"] if item["message_index"] == 1))
+        normalized, warnings = _normalize(case)
+        self.assertEqual(warnings, [])
+        self.assertEqual(normalized["trace_events"], case["trace_events"])
+
+    def test_trace_marker_secret_fields_are_redacted_and_unrecognized_fields_are_dropped(self):
+        self.message("检查技能")
+        self.message("declared", "assistant", markers=[{
+            "kind": "skill", "event": "agent_declared", "name": "deploy-check",
+            "path": "password=SYNTHETIC_MARKER_SECRET", "version": "v1",
+            "content_hash": "not-a-sha256", "effective": True,
+            "trace_context": {"cwd": "/private/home"},
+        }], raw_ref={"line_no": 2})
+        packet = self.packet()
+        rendered = json.dumps(packet, ensure_ascii=False)
+        self.assertNotIn("SYNTHETIC_MARKER_SECRET", rendered)
+        self.assertNotIn("/private/home", rendered)
+        event = packet["cases"][0]["trace_events"][0]
+        self.assertEqual(event["path"], "password=[REDACTED]")
+        self.assertNotIn("content_hash", event)
+        self.assertNotIn("effective", event)
+        self.assertNotIn("trace_context", event)
+
+    def test_trace_marker_page_filter_does_not_import_events_from_other_pages(self):
+        self.message("检查部署")
+        self.message("ordinary", "assistant")
+        self.message("declared", "assistant", markers=[{
+            "kind": "skill", "event": "agent_declared", "name": "later-skill",
+            "path": "/repo/skills/later-skill/SKILL.md", "version": "unknown",
+        }], raw_ref={"line_no": 3})
+        first = self.packet(limit=2)
+        self.assertEqual(first["trace_marker_coverage"]["observed_in_window"], 0)
+        self.assertEqual(first["cases"][0]["trace_events"], [])
+        second = self.packet(start=2)
+        self.assertEqual(second["trace_marker_coverage"]["observed_in_window"], 1)
+        self.assertEqual(second["cases"][0]["trace_events"][0]["name"], "later-skill")
 
     def test_plain_request_has_no_automatic_context_gap(self):
         self.message('说明当前函数的参数')

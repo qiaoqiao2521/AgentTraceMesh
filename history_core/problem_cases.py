@@ -160,6 +160,32 @@ def _reference_warnings(case):
             warnings.append(f"evidence_kind_unknown: {identity}")
     if not identities:
         warnings.append("case_evidence_missing")
+    trace_events = case.get("trace_events", [])
+    if not isinstance(trace_events, list):
+        warnings.append("invalid_field_shape: trace_events")
+        trace_events = []
+    attempts = case.get("attempts", [])
+    if not isinstance(attempts, list):
+        attempts = []
+    trace_ids = {event.get("id") for event in trace_events
+                 if isinstance(event, dict) and isinstance(event.get("id"), str)}
+    attempt_ids = {attempt.get("id") for attempt in attempts
+                   if isinstance(attempt, dict) and isinstance(attempt.get("id"), str)}
+    for position, event in enumerate(trace_events, 1):
+        if not isinstance(event, dict):
+            warnings.append(f"trace_event_shape_unknown: {position}")
+            continue
+        for reference in _refs(event.get("evidence")):
+            if not isinstance(reference, str) or reference not in identities:
+                warnings.append(f"trace_event_evidence_missing: {event.get('id', position)} -> {reference}")
+        attempt_ref = event.get("attempt_ref")
+        if attempt_ref is not None and attempt_ref not in attempt_ids:
+            warnings.append(f"trace_event_attempt_missing: {event.get('id', position)} -> {attempt_ref}")
+    for evidence in case["evidence"]:
+        if isinstance(evidence, dict):
+            for reference in _refs(evidence.get("trace_event_refs")):
+                if not isinstance(reference, str) or reference not in trace_ids:
+                    warnings.append(f"evidence_trace_event_missing: {evidence.get('id', 'unknown')} -> {reference}")
     events = {event.get("id") for event in case["evolution"]
               if isinstance(event, dict) and isinstance(event.get("id"), str)}
     for group in ("requirements", "evolution"):
@@ -294,6 +320,33 @@ def _markdown(case, warnings):
         sections.extend([f"### 证据 {number}", _block(_evidence_text(evidence))])
     if not case["evidence"]:
         sections.append(_block("unknown"))
+    coverage = case.get("trace_marker_coverage")
+    if isinstance(coverage, dict):
+        coverage_text = ("状态：" + _display(coverage.get("status", "unknown"))
+                         + "\n观察到的事件（本案例）：" + _display(coverage.get("observed_in_case", 0))
+                         + "\n未观察到不代表未使用：" + _display(coverage.get("absence_is_not_proof", "unknown"))
+                         + "\n效果评估：" + _display(coverage.get("effect_assessment", "not_performed")))
+        sections.extend(["## Skill / 规则事件覆盖", _block(coverage_text)])
+    trace_events = case.get("trace_events", [])
+    if isinstance(trace_events, list) and trace_events:
+        sections.append("## 记录的 Skill / 规则事件")
+        for number, event in enumerate(trace_events, 1):
+            if not isinstance(event, dict):
+                continue
+            fields = [
+                "事件：" + _display(event.get("kind", "unknown") + "/" + event.get("event", "unknown")),
+                "名称：" + _display(event.get("name", "unknown")),
+                "路径：" + _display(event.get("path", "unknown")),
+                "版本：" + _display(event.get("version", "unknown")),
+                "内容哈希：" + _display(event.get("content_hash", "unknown")),
+                "关联范围：" + _display(event.get("association", "unknown")),
+                "调用尝试：" + _display(event.get("attempt_ref", "none")),
+                "原始定位：" + _display(event.get("raw_ref", {})),
+                "因果归属：" + _display(event.get("causal_attribution", "not_established")),
+                "效果评估：" + _display(event.get("effect_assessment", "not_performed")),
+                "证据：" + _reference_text(event.get("evidence")),
+            ]
+            sections.extend([f"### 事件 {number}", _block("\n".join(fields))])
     if warnings:
         sections.extend(["## 引用提示", _block("\n".join(warnings))])
     return "\n\n".join(sections) + "\n"

@@ -64,6 +64,27 @@ class ProblemCaseTests(unittest.TestCase):
             self.assertFalse(expected.exists())
         self.assertFalse(self.directory.exists())
 
+    def test_markdown_shows_recorded_skill_events_and_noncausal_limits(self):
+        data = self.data()
+        data["trace_marker_coverage"] = {
+            "status": "recorded_markers_only", "observed_in_case": 1,
+            "absence_is_not_proof": True, "effect_assessment": "not_performed",
+        }
+        data["trace_events"] = [{
+            "id": "t2-0", "kind": "skill", "event": "agent_declared",
+            "name": "deploy-check", "path": "/repo/skills/deploy-check/SKILL.md",
+            "version": "v2", "content_hash": "a" * 64,
+            "association": "same_problem_segment_context",
+            "causal_attribution": "not_established", "effect_assessment": "not_performed",
+            "evidence": ["message-1"],
+        }]
+        result = save_case(self.directory, data)
+        self.assertIn("## Skill / 规则事件覆盖", result["markdown"])
+        self.assertIn("## 记录的 Skill / 规则事件", result["markdown"])
+        self.assertIn("same_problem_segment_context", result["markdown"])
+        self.assertIn("not_established", result["markdown"])
+        self.assertEqual(result["warnings"], [])
+
     def test_save_read_update_same_id_and_canonical_markdown(self):
         data = self.data()
         first = save_case(self.directory, data)

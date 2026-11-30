@@ -119,7 +119,8 @@ def time_window_sql(source):
 
 
 def marker_rows(conn, source, *, name=None, kind=None, event=None, session_id=None, project=None,
-                limit=None, offset=0, window=None, recorded_time=False, unknown_time=False):
+                limit=None, offset=0, window=None, recorded_time=False, unknown_time=False,
+                message_index_start=None, message_index_end=None):
     # Only marker candidates pay for the ordinal lookup in a window query.
     # Counting preceding IDs includes hidden rows and resolves timestamp ties.
     meta = "CASE WHEN length(m.activity_meta_json)<=? AND json_valid(m.activity_meta_json) THEN m.activity_meta_json ELSE '{}' END"
@@ -144,6 +145,18 @@ def marker_rows(conn, source, *, name=None, kind=None, event=None, session_id=No
         ordinal = ('(SELECT COUNT(*) FROM messages prior WHERE prior.session_id=m.session_id '
                    'AND (prior.ts_ms,prior.id)<(m.ts_ms,m.id))')
         locator = 'm.id AS line_no,0 AS call_index'
+    for value in (message_index_start, message_index_end):
+        if value is not None and (type(value) is not int or value < 0):
+            raise ValueError('invalid_marker_message_index')
+    if (message_index_start is not None and message_index_end is not None
+            and message_index_end < message_index_start):
+        raise ValueError('invalid_marker_message_index')
+    if message_index_start is not None:
+        scope.append(f'{ordinal}>=?')
+        params.append(message_index_start)
+    if message_index_end is not None:
+        scope.append(f'{ordinal}<?')
+        params.append(message_index_end)
     if window is not None:
         if source in ('codex', 'claude'):
             scope.append(time_window_sql(source).replace(':lo', '?').replace(':hi', '?'))
