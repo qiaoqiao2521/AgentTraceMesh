@@ -178,7 +178,8 @@ def _indexed_page(indexer, session_id, start, limit):
                 by_index = {item["message_index"]: item for item in messages}
                 for marker in marker_rows(
                     conn, indexer.source, session_id=session_id,
-                    message_index_start=min(by_index), message_index_end=max(by_index) + 1,
+                    message_ids=(list(positions) if indexer.source != "antigravity"
+                                 else list(positions.values())),
                 ):
                     message = by_index.get(marker.get("message_index"))
                     if message is None:
