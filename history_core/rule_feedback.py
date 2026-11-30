@@ -196,7 +196,9 @@ def _incident(case, path):
         ],
         "attempts": [
             {"id": item.get("id"), "tool": item.get("tool"), "status": item.get("status"),
-             "pairing": item.get("pairing")}
+             "pairing": item.get("pairing"), "call_message_index": item.get("call_message_index"),
+             "result_message_indexes": item.get("result_message_indexes", []),
+             "evidence": item.get("evidence", [])}
             for item in case.get("attempts", []) if isinstance(item, dict)
         ],
         "signals": issue["signals"],
@@ -310,7 +312,7 @@ def build_rule_feedback(directory=None, *, min_incidents=MIN_INCIDENTS,
                     "index_revision": item["index_revision"], "project": item["project"],
                     "request_anchor": item["request_anchor"],
                     "request_timestamp_ms": item["request_timestamp_ms"],
-                    "trace_event_ids": item["rule"]["event_ids"],
+                    "trace_event_ids": sorted(set(item["rule"]["event_ids"])),
                     "associations": sorted(item["rule"]["associations"]),
                     "failure_tools": sorted(item["issue"]["failure_tools"]),
                     "signals": item["signals"], "evidence": item["evidence"],
