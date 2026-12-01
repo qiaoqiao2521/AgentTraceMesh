@@ -275,31 +275,82 @@ def _evidence_text(evidence):
     return "\n\n".join(lines)
 
 
-def _markdown(case, warnings):
+def _body(value, compact):
+    """Plain prose in compact mode; keep a fence only where Markdown needs one."""
+    if not compact:
+        return _block(value)
+    return _block(value) if re.search(r"\x60{3,}", str(value)) else value
+
+
+def _flatten_ws(value):
+    return " ".join(str(value or "").split())
+
+
+def _compact_anchor(evidence):
+    """One line that locates a message without repeating its body."""
+    if not isinstance(evidence, dict):
+        return "- " + _display(evidence)
+    fields = [str(evidence.get("id", "unknown")), str(evidence.get("source", "unknown")),
+              str(evidence.get("session_id", "unknown"))]
+    revision = (evidence.get("index_revision") or evidence.get("content_revision")
+                or evidence.get("context_revision"))
+    if revision:
+        fields.append("rev " + str(revision)[:12])
+    fields.append(str(evidence.get("role", "unknown")) + "/"
+                  + str(evidence.get("message_kind", evidence.get("kind", "unknown"))))
+    if type(evidence.get("char_count")) is int:
+        fields.append(str(evidence["char_count"]) + " 字")
+    if type(evidence.get("text_offset")) is int and evidence["text_offset"] > 0:
+        fields.append("偏移 " + str(evidence["text_offset"]))
+    return "- " + " · ".join(fields)
+
+
+def _markdown(case, warnings, *, compact=False):
     interpretation = _labels(case, warnings)["interpretation"]
+    shown = set()
+
+    def once(text, reference=""):
+        """A long quoted wording is printed once; later sections point back."""
+        key = _flatten_ws(text)
+        if compact and len(key) > 200 and key in shown:
+            return "（正文同上" + (" · " + reference if reference else "") + "）"
+        shown.add(key)
+        return text
+
     description = ("规则提炼的待核对草稿；不证明因果、解决或完成。" if interpretation == "rule_derived_draft"
                    else "Agent 或用户编写的解释与关联。")
-    sections = ["# 问题案例", _block(case["title"]),
+    sections = ["# 问题案例", _body(case["title"], compact),
                 "> " + description + "来源引用未重新核对；当前验证未执行。",
-                _block("解释属性：" + interpretation + "\n来源状态：references_not_revalidated\n当前验证：not_performed"),
+                _body("解释属性：" + interpretation + "\n来源状态：references_not_revalidated\n当前验证：not_performed",
+                      compact),
                 "## 现在怎样判断"]
     for label, value in (("问题", case["question"]), ("项目", case["project"]),
                          ("当前判断", case["now"]["judgment"]), ("采用方案", case["now"]["adopted"]),
                          ("任务状态", case["now"]["task_status"]), ("知识价值", case["now"]["knowledge_value"]),
                          ("适用边界", case["now"]["applicability"]), ("仍待核对", case["now"]["remaining"])):
-        sections.extend(["### " + label, _block(_display(value))])
+        sections.extend(["### " + label, _body(once(_display(value)), compact)])
     for number, requirement in enumerate(case["requirements"], 1):
         if isinstance(requirement, dict):
-            text = (_display(requirement.get("text", "unknown")) + "\n\n状态："
-                    + _display(requirement.get("state", "unknown")) + "\n证据："
-                    + _reference_text(requirement.get("evidence")))
+            reference = _reference_text(requirement.get("evidence"))
+            separator = "　证据：" if compact else "\n证据："
+            text = (once(_display(requirement.get("text", "unknown")), reference)
+                    + "\n\n状态：" + _display(requirement.get("state", "unknown"))
+                    + separator + reference)
         else:
             text = _display(requirement)
-        sections.extend([f"### 要求 {number}", _block(text)])
+        sections.extend([f"### 要求 {number}", _body(text, compact)])
     if not case["requirements"]:
-        sections.extend(["### 要求与证据", _block("unknown")])
+        sections.extend(["### 要求与证据", _body("unknown", compact)])
     sections.append("## 为什么改变")
     for number, event in enumerate(case["evolution"], 1):
+        if isinstance(event, dict) and compact:
+            # One locator line per change instead of five metadata lines.
+            sections.extend([f"### 变化 {number} · {_display(event.get('actor', 'unknown'))}"
+                             f" · {_display(event.get('kind', 'unknown'))}"
+                             f" · {_reference_text(event.get('evidence'))}",
+                             _body(once(_display(event.get("text", "unknown")),
+                                        _reference_text(event.get("evidence"))), compact)])
+            continue
         if isinstance(event, dict):
             text = (_display(event.get("text", "unknown")) + "\n\n节点 ID："
                     + _display(event.get("id", "unknown")) + "\n记录角色："
@@ -309,25 +360,35 @@ def _markdown(case, warnings):
                     + _reference_text(event.get("replaces")))
         else:
             text = _display(event)
-        sections.extend([f"### 变化 {number}", _block(text)])
+        sections.extend([f"### 变化 {number}", _body(text, compact)])
     if not case["evolution"]:
-        sections.append(_block("unknown"))
+        sections.append(_body("unknown", compact))
     sections.append("## 下次怎样做")
     for field, label in (("conditions", "适用条件"), ("steps", "下一步"),
                          ("avoid", "避免重走"), ("unknowns", "仍未知")):
-        sections.extend(["### " + label, _block(_display(case["reuse"][field]))])
-    sections.append("## 来源证据")
+        sections.extend(["### " + label, _body(_display(case["reuse"][field]), compact)])
+    # The body already quotes the wording that matters; a compact export anchors
+    # each record in one line instead of printing the same text a second time.
+    quoted = _flatten_ws("\n".join(sections))
+    sections.append("## 溯源锚点" if compact else "## 来源证据")
     for number, evidence in enumerate(case["evidence"], 1):
-        sections.extend([f"### 证据 {number}", _block(_evidence_text(evidence))])
+        if compact:
+            line = _compact_anchor(evidence)
+            text = _flatten_ws(evidence.get("text")) if isinstance(evidence, dict) else ""
+            if text and text[:80] not in quoted:
+                line = line + "\n  > " + text[:200]
+            sections.append(line)
+            continue
+        sections.extend([f"### 证据 {number}", _body(_evidence_text(evidence), compact)])
     if not case["evidence"]:
-        sections.append(_block("unknown"))
+        sections.append(_body("unknown", compact))
     coverage = case.get("trace_marker_coverage")
     if isinstance(coverage, dict):
         coverage_text = ("状态：" + _display(coverage.get("status", "unknown"))
                          + "\n观察到的事件（本案例）：" + _display(coverage.get("observed_in_case", 0))
                          + "\n未观察到不代表未使用：" + _display(coverage.get("absence_is_not_proof", "unknown"))
                          + "\n效果评估：" + _display(coverage.get("effect_assessment", "not_performed")))
-        sections.extend(["## Skill / 规则事件覆盖", _block(coverage_text)])
+        sections.extend(["## Skill / 规则事件覆盖", _body(coverage_text, compact)])
     trace_events = case.get("trace_events", [])
     if isinstance(trace_events, list) and trace_events:
         sections.append("## 记录的 Skill / 规则事件")
@@ -350,9 +411,9 @@ def _markdown(case, warnings):
                 "效果评估：" + _display(event.get("effect_assessment", "not_performed")),
                 "证据：" + _reference_text(event.get("evidence")),
             ]
-            sections.extend([f"### 事件 {number}", _block("\n".join(fields))])
+            sections.extend([f"### 事件 {number}", _body("\n".join(fields), compact)])
     if warnings:
-        sections.extend(["## 引用提示", _block("\n".join(warnings))])
+        sections.extend(["## 引用提示", _body("\n".join(warnings), compact)])
     return "\n\n".join(sections) + "\n"
 
 
@@ -404,11 +465,11 @@ def _error(identity, origin, exc):
             "detail": redact_text(str(exc))}
 
 
-def _envelope(case, origin, root, warnings=(), errors=()):
+def _envelope(case, origin, root, warnings=(), errors=(), *, compact=False):
     identity = case["id"] if case else None
     return {**_labels(case, warnings), "case": case, "origin": origin,
             "editable_path": str(root / (identity + ".json")) if identity else None,
-            "markdown": _markdown(case, warnings) if case else "",
+            "markdown": _markdown(case, warnings, compact=compact) if case else "",
             "warnings": list(warnings), "partial": bool(errors), "errors": list(errors)}
 
 
@@ -475,7 +536,7 @@ def list_cases(directory=None, *, query="", project=None, offset=0, limit=20):
             "partial": bool(errors), "errors": errors}
 
 
-def get_case(directory, case_id):
+def get_case(directory, case_id, *, compact=False):
     identity = _case_id(case_id)
     root = _directory(directory)
     for directory_path, origin in ((root, "local"), (EXAMPLE_DIRECTORY, "example")):
@@ -485,9 +546,9 @@ def get_case(directory, case_id):
             continue
         try:
             case, warnings = _read_case(path, identity)
-            return _envelope(case, origin, root, warnings)
+            return _envelope(case, origin, root, warnings, compact=compact)
         except (OSError, ValueError, TypeError, RecursionError) as exc:
-            result = _envelope(None, origin, root, errors=[_error(identity, origin, exc)])
+            result = _envelope(None, origin, root, errors=[_error(identity, origin, exc)], compact=compact)
             result["editable_path"] = str(root / (identity + ".json"))
             return result
     raise ValueError("case_not_found")

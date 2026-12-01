@@ -4179,7 +4179,9 @@ class OpenCodeIndexer:
             use_summary = _codex_summarize_tool_use(tool_name, json.dumps(state.get("input"), ensure_ascii=False) if isinstance(state, dict) else None)
             if status in ("pending", "running"):
                 return ("assistant", "tool_use", text, part_time_ms, use_summary)
-            result_summary = _codex_summarize_tool_result(tool_name, json.dumps(state, ensure_ascii=False))
+            result_summary = _codex_summarize_tool_result(
+                tool_name, json.dumps(state, ensure_ascii=False),
+                result_metadata=state.get("metadata") if isinstance(state, dict) else None)
             for key in ("name", "category", "headline", "file_path", "change_kind", "lines_added", "lines_removed"):
                 if use_summary.get(key) not in (None, ""):
                     result_summary[key] = use_summary[key]

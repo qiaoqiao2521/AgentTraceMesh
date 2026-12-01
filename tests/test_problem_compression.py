@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 from history_core import HistoryReader
-from history_core.problem_compression import BODY_PAGE_CHARS, EXCERPT_CHARS, compress
+from history_core.problem_compression import (BODY_PAGE_CHARS, CONCLUSION_EXCERPT_CHARS,
+                                             EXCERPT_CHARS, HUMAN_EXCERPT_CHARS, compress)
 from history_core.problem_cases import _normalize
 from history_core.sources import Indexer
 import test_uniform_brief as native_fixtures
@@ -218,13 +219,19 @@ class ProblemCompressionTests(unittest.TestCase):
             self.assertIn(marker, signal["text"])
             self.assertGreater(signal["text_offset"], 360)
             self.assertEqual(signal["text_offset_basis"], "indexed_text")
-            self.assertEqual(signal["text"], body[signal["text_offset"]:signal["text_offset"] + EXCERPT_CHARS])
+        # Human wording and conclusions keep their decisive middle; only the
+        # generic excerpt window is still 360 characters.
+        self.assertEqual(friction["text"],
+                         request[friction["text_offset"]:friction["text_offset"] + HUMAN_EXCERPT_CHARS])
+        self.assertEqual(completion["text"],
+                         response[completion["text_offset"]:completion["text_offset"] + CONCLUSION_EXCERPT_CHARS])
+        self.assertIn("已经完成", case["evidence"][1]["text"])
+        self.assertEqual(case["evidence"][1]["text"], response)
         event = next(event for event in case["evolution"] if event["kind"] == "assistant_completion_claim")
         self.assertEqual(event["text"], completion["text"])
         self.assertEqual(event["text_offset"], completion["text_offset"])
-        # The ordinary evidence excerpt still expands from the first omitted
-        # character, independently of the focused signal's display window.
-        self.assertEqual(case["evidence"][1]["next_text_offset"], EXCERPT_CHARS)
+        # A conclusion that now fits the wider window needs no second page.
+        self.assertIsNone(case["evidence"][1]["next_text_offset"])
 
     def test_stop_and_wait_are_attributed_wording_candidates(self):
         self.message("检查服务")
@@ -356,8 +363,10 @@ class ProblemCompressionTests(unittest.TestCase):
         packet = self.packet()
         case = packet["cases"][0]
         evidence = case["evidence"][0]
-        self.assertEqual(len(evidence["text"]), EXCERPT_CHARS)
-        self.assertEqual(evidence["next_text_offset"], EXCERPT_CHARS)
+        # The human request now fills the analysis window instead of being cut
+        # at 360 characters; expansion still starts where the window ended.
+        self.assertEqual(len(evidence["text"]), BODY_PAGE_CHARS)
+        self.assertEqual(evidence["next_text_offset"], BODY_PAGE_CHARS)
         self.assertEqual(evidence["analysis_window_chars"], BODY_PAGE_CHARS)
         self.assertTrue(evidence["analysis_window_truncated"])
         self.assertTrue(evidence["truncated"])
@@ -392,7 +401,12 @@ class ProblemCompressionTests(unittest.TestCase):
                 before = path.read_bytes()
                 packet = compress(idx, "chosen", source=source, store_id=source,
                                   index_revision="native-snapshot")
-                self.assertEqual([evidence["message_index"] for case in packet["cases"] for evidence in case["evidence"]], [0, 3])
+                # Slot 3 is a plain probe now kept out of the case body; the
+                # window still inspects it and records why it was omitted.
+                self.assertEqual([evidence["message_index"] for case in packet["cases"]
+                                  for evidence in case["evidence"]], [0])
+                self.assertIn(3, packet["cases"][0]["compression"]["omitted_non_signal_message_indexes"])
+                self.assertEqual(packet["cases"][0]["compression"]["inspected_message_count"], 3)
                 text = json.dumps(packet)
                 self.assertNotIn("HIDDEN_ONLY", text)
                 self.assertNotIn("PRIVATE_REASONING", text)
@@ -428,6 +442,100 @@ class ProblemCompressionTests(unittest.TestCase):
             compress(self.indexer, "chosen", source="claude", store_id="x", index_revision="r")
         with self.assertRaisesRegex(ValueError, "index_revision_required"):
             compress(self.indexer, "chosen", source="codex", store_id="x", index_revision="")
+
+
+    def test_injected_system_envelopes_do_not_open_new_cases(self):
+        self.message("检查灯光插件")
+        self.message("<total_tokens>12000 tokens left</total_tokens>", "user")
+        self.message("# Environment\n- Primary working directory: /fixture", "user")
+        self.message("The TodoWrite tool hasn't been used recently. Consider updating it.", "user")
+        self.message("不对，还是没有效果")
+        self.message("# Files mentioned by the user:\n\n## shot.png: /tmp/shot.png\nImage attachment: true", "user")
+        self.message("<send_user_message_question_reply>\n[{\"question\":\"q\",\"answer\":\"按真人比例\"}]\n"
+                     "</send_user_message_question_reply>", "user")
+        packet = self.packet()
+        self.assertEqual(len(packet["cases"]), 1)
+        case = packet["cases"][0]
+        self.assertEqual([item["shell"] for item in case["compression"]["folded_system_envelopes"]],
+                         ["total_tokens", "environment", "todo_reminder", "files_mentioned"])
+        self.assertEqual(case["question"], "检查灯光插件")
+        self.assertEqual([item["text"] for item in case["requirements"]][:2], ["检查灯光插件", "不对，还是没有效果"])
+        # A relayed answer is human wording kept as evidence, never a new ask.
+        self.assertIn("按真人比例", json.dumps(case["evidence"], ensure_ascii=False))
+
+    def test_native_terminal_tool_record_pairs_its_call_id(self):
+        import sqlite3
+        from test_zcode import SCHEMA, TS
+        from history_core.zcode import ZCodeIndexer
+        path = self.root / "zcode.db"
+        with sqlite3.connect(path) as connection:
+            connection.executescript(SCHEMA)
+            connection.execute("INSERT INTO session (id,directory,title,time_created,time_updated) "
+                               "VALUES ('chosen','/fixture','Synthetic',?,?)", (TS, TS + 1000))
+            connection.execute("INSERT INTO message VALUES ('m1','chosen',?,?,?,0)",
+                               (TS, TS, json.dumps({"role": "user"})))
+            connection.execute("INSERT INTO message VALUES ('m2','chosen',?,?,?,1)",
+                               (TS + 1, TS + 1, json.dumps({"role": "assistant"})))
+            connection.executemany("INSERT INTO part VALUES (?,?,?,?,?,?,?)", [
+                ("p0", "m1", "chosen", TS, TS, json.dumps({"type": "text", "text": "修复导出"}), 0),
+                ("p1", "m2", "chosen", TS + 1, TS + 1, json.dumps({
+                    "type": "tool", "callID": "call-1", "tool": "Write",
+                    "state": {"status": "completed", "input": {"file_path": "/fixture/out.md"},
+                              "output": "wrote 3 lines", "metadata": {"exit_code": 0}}}), 0)])
+        indexer = ZCodeIndexer(path)
+        self.addCleanup(indexer.conn.close)
+        packet = compress(indexer, "chosen", source="zcode", store_id="native",
+                          index_revision="native-snapshot")
+        attempt = packet["cases"][0]["attempts"][0]
+        # One terminal native part holds both the call and its result; that is a
+        # complete pair, so the recorded call id must not be reported missing.
+        self.assertEqual(attempt["pairing"], "matched_call_id")
+        self.assertEqual(attempt["call_id"], "call-1")
+        self.assertEqual(attempt["status"], "ok")
+        self.assertEqual(attempt["evidence"], ["m1"])
+
+    def test_continuation_page_merges_into_the_open_case(self):
+        self.message("修复启动")
+        self.message("start", "assistant", "tool_use", call_id="same")
+        self.message("ok", "tool", "tool_result", call_id="same", summary={"exit_code": 0})
+        self.message("继续吧")
+        self.message("done", "assistant")
+        first = self.packet(limit=2)
+        self.assertTrue(first["has_more"])
+        second = self.packet(start=first["next_start"], previous=first)
+        self.assertEqual(len(second["cases"]), 1)
+        merged = second["cases"][0]
+        self.assertEqual(merged["id"], first["cases"][0]["id"])
+        self.assertFalse(merged["compression"]["boundary"]["starts_mid_problem"])
+        self.assertEqual(merged["compression"]["boundary"]["merged_pages"], 2)
+        self.assertEqual(merged["compression"]["boundary"]["request_anchor"], 0)
+        indexes = [item["message_index"] for item in merged["evidence"]]
+        self.assertEqual(indexes, sorted(set(indexes)))
+        _, warnings = _normalize(merged)
+        self.assertEqual(warnings, [])
+        with self.assertRaisesRegex(ValueError, "previous_page_mismatch"):
+            self.packet(start=first["next_start"] + 1, previous=first)
+
+    def test_compact_markdown_does_not_repeat_evidence_text(self):
+        from history_core.problem_cases import get_case, save_generated_cases
+        self.message("脚踝只看 3 条线：前侧拉顺、后侧浅收腰、鞋子顺着小腿往下倾。")
+        self.message("不对，杠杆方向说反了，应该反过来压 15 度。")
+        self.message("已按新方向重做。", "assistant")
+        packet = self.packet()
+        directory = self.root / "cases"
+        save_generated_cases(directory, packet)
+        identity = packet["cases"][0]["id"]
+        full = get_case(directory, identity)["markdown"]
+        compact = get_case(directory, identity, compact=True)["markdown"]
+        fence = chr(96) * 3 + "text"
+        self.assertIn(fence, full)
+        self.assertNotIn(fence, compact)
+        self.assertIn("## 溯源锚点", compact)
+        self.assertNotIn("## 来源证据", compact)
+        self.assertNotIn("消息定位", compact)
+        phrase = "杠杆方向说反了"
+        self.assertGreaterEqual(compact.count(phrase), 1)
+        self.assertLess(compact.count(phrase), full.count(phrase))
 
 
 if __name__ == "__main__":

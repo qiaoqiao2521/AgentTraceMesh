@@ -33,6 +33,8 @@ def _cases_main(argv):
     showing = commands.add_parser('show')
     showing.add_argument('case_id')
     showing.add_argument('--format', choices=('json', 'markdown'), default='json')
+    showing.add_argument('--compact', action='store_true',
+                         help='Markdown without duplicated evidence text or per-field fences')
     saving = commands.add_parser('save')
     saving.add_argument('--file', type=Path, required=True, help='Explicit JSON case input')
     feedback = commands.add_parser('feedback', help='Build read-only cross-session rule recurrence candidates')
@@ -46,7 +48,7 @@ def _cases_main(argv):
             result = list_cases(args.directory, query=args.query, project=args.project,
                                 offset=args.offset, limit=args.limit)
         elif args.command == 'show':
-            result = get_case(args.directory, args.case_id)
+            result = get_case(args.directory, args.case_id, compact=args.compact)
         elif args.command == 'save':
             data = json.loads(args.file.read_text(encoding='utf-8'))
             result = save_case(args.directory, data)
@@ -206,6 +208,8 @@ def main(argv=None):
     compression = commands.add_parser('compress', help='Extract problem drafts, corrections, stop signals and tool evidence')
     compression.add_argument('session_id')
     compression.add_argument('--start', type=int, default=0, help='Original message slot; use next_start for another page')
+    compression.add_argument('--previous', type=Path,
+                             help='Packet JSON from the preceding page; rejoins that page\'s open problem')
     compression.add_argument('--limit', type=int, default=100, help='Public messages per page, at most 100')
     compression.add_argument('--index-revision', help='Exact revision; required for start > 0')
     compression.add_argument('--save', action='store_true', help='Persist generated drafts; preserve authored or edited cases')
@@ -294,8 +298,13 @@ def main(argv=None):
                                    source=args.source, source_path=args.source_path, data_dir=args.data_dir)
                 result = attach_handoff(result, recovery)
         elif args.command == 'compress':
+            previous = None
+            if args.previous is not None:
+                previous = json.loads(args.previous.read_text(encoding='utf-8'))
+                if not isinstance(previous, dict):
+                    raise ValueError('previous_page_packet_required')
             result = reader.compress(args.session_id, start=args.start, limit=args.limit,
-                                     index_revision=args.index_revision)
+                                     index_revision=args.index_revision, previous=previous)
             if args.save:
                 from .problem_cases import save_generated_cases
                 result['persistence'] = save_generated_cases(args.case_dir, result)

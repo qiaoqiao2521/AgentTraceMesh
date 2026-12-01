@@ -46,4 +46,16 @@ class ZCodeIndexer(OpenCodeIndexer):
                 metadata = dict(metadata) if isinstance(metadata, dict) else {}
                 metadata.setdefault('error', state['error'])
                 part_data = {**part_data, 'state': {**state, 'metadata': metadata}}
-        return OpenCodeIndexer._flatten_part(message_role, part_type, part_data, part_time_ms)
+        flat = OpenCodeIndexer._flatten_part(message_role, part_type, part_data, part_time_ms)
+        if flat is not None and part_type == 'tool':
+            state = part_data.get('state')
+            status = str(state.get('status') or '').strip().lower() if isinstance(state, dict) else ''
+            if status in ('error', 'failed'):
+                # A terminal failure is a structured fact; keeping it out of the
+                # summary would hide the error behind an unreadable text blob.
+                role, kind, text, stamp, summary = flat
+                summary = dict(summary or {})
+                summary['is_error'] = True
+                summary.setdefault('exit_status', 'error')
+                return (role, kind, text, stamp, summary)
+        return flat

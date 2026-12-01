@@ -31,7 +31,17 @@ def _native_projection(indexer, conn, session_id=None, *, role=None, terms=None,
             if flat is None:
                 return None
             message_role, kind, text, stamp, summary = flat
-            return json.dumps(dict(role=message_role, kind=kind, text=text, ts_ms=stamp, tool_summary=summary))
+            # The call identity is a public part field. Carry it through the
+            # renderer so a later reader can pair a call with its result
+            # instead of reporting every attempt as an unlinked record.
+            identity = data.get('callID') or data.get('callId') or data.get('call_id')
+            identity = identity if isinstance(identity, str) and identity else None
+            # A terminal tool part is one record holding both the call input and
+            # its outcome; a pending part holds the call only.
+            pairing = ('complete_record' if kind == 'tool_result' else 'call_only') if identity else None
+            return json.dumps(dict(role=message_role, kind=kind, text=text, ts_ms=stamp,
+                                   call_id=identity, call_pairing=pairing,
+                                   tool_summary=summary))
         conn.create_function('hv_brief_part', 3, render)
         part = "CASE WHEN json_valid(p.data) THEN p.data ELSE '{}' END"
         message = "CASE WHEN json_valid(m.data) THEN m.data ELSE '{}' END"
@@ -44,6 +54,7 @@ def _native_projection(indexer, conn, session_id=None, *, role=None, terms=None,
             WHEN 'object' THEN {body}!='{{}}' ELSE 1 END"""
         public_body = f"CASE {body_type} WHEN 'true' THEN json('true') WHEN 'false' THEN json('false') ELSE json_extract({part},'$.text') END"
         public_part = f"""json_object('type',{kind},'text',{public_body},
+            'callID',json_extract({part},'$.callID'),
             'tool',json_extract({part},'$.tool'),'state',json_object(
                 'status',json_extract({part},'$.state.status'),
                 'input',json_extract({part},'$.state.input'),
@@ -172,6 +183,8 @@ def _native_projection(indexer, conn, session_id=None, *, role=None, terms=None,
             SELECT session_id,message_index,json_extract(payload,'$.role') AS role,
                    json_extract(payload,'$.kind') AS kind,json_extract(payload,'$.text') AS text,
                    json_extract(payload,'$.ts_ms') AS ts_ms,
+                   json_extract(payload,'$.call_id') AS call_id,
+                   json_extract(payload,'$.call_pairing') AS call_pairing,
                    json_extract(payload,'$.tool_summary') AS tool_summary_json,'{{}}' AS activity_meta_json
             FROM ordered_native WHERE payload IS NOT NULL
               AND json_extract(payload,'$.role') IN ('user','assistant','tool')
@@ -372,6 +385,13 @@ def read_native_message(indexer, session_id, message_index, text_offset=0):
             if present and present['public_size'] and present['public_size']>MAX_NATIVE_PUBLIC_BYTES:
                 raise ValueError('native_public_message_limit_exceeded')
             raise ValueError('message_not_public' if present else 'message_not_found')
+    return _native_message(row, session_id, message_index, text_offset)
+
+
+def _native_message(row, session_id, message_index, text_offset=0):
+    """Build one public message record from an already rendered projection row."""
+    from .evidence import _redact
+    from .messages import BODY_PAGE_CHARS
     text, size = row['text'], len(row['text'])
     if text_offset > size:
         raise ValueError('text_offset_out_of_range')
@@ -380,8 +400,49 @@ def read_native_message(indexer, session_id, message_index, text_offset=0):
         role=row['role'],kind=row['kind'],ts_ms=row['ts_ms'],text=redact_indexed_window(text,text_offset,BODY_PAGE_CHARS),
         char_count=size,text_offset=text_offset,text_offset_basis='public_rendered_text',body_page_chars=BODY_PAGE_CHARS,
         next_text_offset=end if end<size else None,has_more_before=text_offset>0,has_more_after=end<size,
-        truncated=text_offset>0 or end<size,call_id=None,call_id_truncated=False,tool_summary_truncated=False,
+        truncated=text_offset>0 or end<size,call_id=row['call_id'],call_id_truncated=False,tool_summary_truncated=False,
+        call_pairing=row['call_pairing'],
         redacted=True,partial=False,redaction_notice='Common secret spans use equal-length masking; this is not complete anonymisation.')
     if row['tool_summary_json']:
         result['tool_summary'] = _redact(json.loads(row['tool_summary_json']))
     return result
+
+
+def read_native_page(indexer, session_id, start, limit):
+    """Render one bounded page of public parts in a single projection pass.
+
+    The single-message reader rebuilds the numbered whole-session projection for
+    every slot it opens, so a page of N slots repeated that scan N times. This
+    keeps the same public renderer and message shape while scanning once.
+    """
+    if indexer.source not in NATIVE_PUBLIC_SOURCES:
+        raise ValueError('message_evidence_source_unsupported')
+    if not isinstance(session_id, str) or not session_id:
+        raise ValueError('session_id_required')
+    if type(start) is not int or start < 0:
+        raise ValueError('invalid_start')
+    if type(limit) is not int or limit < 1:
+        raise ValueError('invalid_limit')
+    with query_budget(indexer) as conn:
+        table = 'session' if indexer.source in ('opencode','zcode') else 'sessions'
+        if conn.execute(f'SELECT 1 FROM {table} WHERE id=?', (session_id,)).fetchone() is None:
+            raise ValueError('session_not_found')
+        cte, args = _native_projection(indexer, conn, session_id, numbered=True)
+        rows = conn.execute(cte + f''', page AS MATERIALIZED (
+                SELECT message_index,role,kind,ts_ms,text,call_id,call_pairing,tool_summary_json
+                FROM public_messages WHERE message_index>=? ORDER BY message_index LIMIT ?
+            ) SELECT 0 AS oversized,page.* FROM page
+            UNION ALL
+            SELECT 1 AS oversized,o.message_index,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+            FROM ordered_native o WHERE o.public_size>{MAX_NATIVE_PUBLIC_BYTES}
+              AND o.message_index>=?
+              AND o.message_index<(SELECT COALESCE(MAX(message_index),?) FROM page)''',
+            [*args,start,limit+1,start,start]).fetchall()
+    page = [row for row in rows if not row['oversized']]
+    oversized = [row['message_index'] for row in rows if row['oversized']]
+    more, page = len(page) > limit, page[:limit]
+    messages, errors = [], [{'message_index': index, 'code': 'native_public_message_limit_exceeded'}
+                            for index in oversized]
+    for row in page:
+        messages.append(_native_message(row, session_id, row['message_index']))
+    return messages, more, (page[-1]['message_index']+1 if more else None), errors

@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 
-from .compact_search import NATIVE_PUBLIC_SOURCES, _native_projection, read_native_message
+from .compact_search import NATIVE_PUBLIC_SOURCES, read_native_page
 from .evidence import _redact, redact_indexed_window, redact_text
 from .indexed_materials import _source_capture
 from .message_ordinals import ordered_message_ids_sql
@@ -24,7 +24,12 @@ from .sources import _indexed_public_message_sql
 
 SCHEMA_VERSION = "history.problem-compression.v1"
 MAX_MESSAGES = 100
+# Generic excerpts stay short; human wording and substantive conclusions are the
+# evidence a case exists for, so they keep their decisive middle instead of being
+# cut into a half sentence.
 EXCERPT_CHARS = 360
+HUMAN_EXCERPT_CHARS = 3000
+CONCLUSION_EXCERPT_CHARS = 2500
 _NEW_REQUEST = re.compile(r"^(?:另外|另一个|新问题|还有一个|第二个|next question\b|another (?:question|task)\b|separately\b)", re.I)
 _FOLLOWUP = re.compile(r"^(?:不对|不是|不行|还是|仍然|刚才|之前|其实|改成|应该|你(?:没有|没|又|理解)|继续|接着|再试|按这个|就这个|对[，。！!\s]|好[，。！!\s]|可以[，。！!\s]|continue\b|proceed\b|actually\b|instead\b|still\b|no[,!\s]|yes[,!\s])", re.I)
 _FRICTION = re.compile(r"不对|不行|卡住|报错|失败|没用|未解决|反复|重复|\b(?:failed|failure|error|stuck|retry|broken)\b", re.I)
@@ -32,6 +37,78 @@ _STOP = re.compile(r"^(?:(?:先|现在|请)\s*)?(?:停止|暂停|取消|别再|�
 _WAIT = re.compile(r"等待(?:你|用户|权限|批准|输入|确认)|需要(?:你|用户).{0,12}(?:提供|确认|授权)|\b(?:waiting for|awaiting)\b", re.I)
 _COMPLETION = re.compile(r"已(?:经)?完成|完成了|改好了|修好了|测试通过|全部通过|\b(?:done|fixed|completed|tests? passed)\b", re.I)
 _SOLUTION = re.compile(r"解决|原因|修复|改用|换成|方案|```|\b(?:solution|because|fix|workaround|instead)\b", re.I)
+
+# Host or tool text injected into the user role. It is not human wording, so it
+# must not open a problem segment or become a requirement.
+_SHELL_MARKERS = (
+    ("total_tokens", re.compile(r"^\s*<total_tokens>")),
+    ("environment", re.compile(r"^\s*#\s*Environment\b")),
+    ("todo_reminder", re.compile(r"^\s*The TodoWrite tool hasn't been used")),
+    ("files_mentioned", re.compile(r"^\s*#\s*Files mentioned by the user:")),
+    ("task_notification", re.compile(r"^\s*<task-notification>")),
+    ("model_banner", re.compile(r"^\s*You are powered by the model named\b")),
+    ("agent_types", re.compile(r"^\s*Available agent types for the Agent tool:")),
+    ("skill_list", re.compile(r"^\s*The following skills are available for use with the Skill tool:")),
+    ("codebase_instructions", re.compile(r"^\s*Codebase and user instructions are shown below\.")),
+    ("context_preamble", re.compile(r"^\s*As you answer the user's questions, you can use the following context:")),
+    ("date_line", re.compile(r"^\s*Today's date is\s*\d{4}-\d{2}-\d{2}\.?\s*$")),
+)
+# An answer relayed through a question envelope is human wording, not a new ask.
+_REPLY_ENVELOPE = re.compile(r"^\s*<send_user_message_question_reply>")
+# A command that changes state is worth retaining; a plain probe is not.
+_STATE_CHANGE = re.compile(
+    r"(?:\bgit\s+(?:add|commit|checkout|reset|merge|rebase|push|pull|stash|clone)\b|\bmv\b|\bcp\b|"
+    r"\brm\b|\bmkdir\b|\brmdir\b|\btouch\b|\bchmod\b|\bchown\b|\bln\b|\btar\b|\bunzip\b|"
+    r"\bsed\s+-i\b|\bpatch\b|\bapply\b|\bsave\b|\bwrite\b|\bedit\b|\bblender\b|\bbpy\b|"
+    r"\bpip\b|\bnpm\b|\bapt\b|\bsystemctl\b|\bdocker\b|\bpytest\b|\bmake\b|\bcmake\b|"
+    r"\bcargo\b|\bpython3?\b|\bnode\b|\bexport\b|\binstall\b)", re.I)
+_ERROR_HINT = re.compile(
+    r"traceback|exit code: [1-9]|errcode|errno|segmentation fault|not found|no such file|"
+    r"permission denied|timed out|\berror\b|\bexception\b", re.I)
+
+
+def _shell_kind(text):
+    """Name an injected envelope, or return None for human wording."""
+    value = str(text or "")
+    for name, pattern in _SHELL_MARKERS:
+        if pattern.match(value):
+            return name
+    return None
+
+
+def _human_message(item):
+    return (item.get("role") == "user" and item.get("kind") not in ("tool_use", "tool_result")
+            and not item.get("system_shell"))
+
+
+def _excerpt_limit(item, *, conclusion=False):
+    if _human_message(item):
+        return HUMAN_EXCERPT_CHARS
+    return CONCLUSION_EXCERPT_CHARS if conclusion else EXCERPT_CHARS
+
+
+# Read-only lookups the agent runs to orient itself.
+_PROBE_TOOLS = frozenset({"read", "read_file", "view", "glob", "grep", "ls", "list", "listdir",
+                          "search", "codesearch", "webfetch", "websearch", "tree", "stat",
+                          "todo", "todowrite", "update_plan", "write_stdin", "wait"})
+
+
+def _attempt_retention(attempt):
+    """Choose which side of a tool pair carries signal, or none.
+
+    A failed attempt keeps its command and its error output; a state-changing
+    command keeps the command, not the dump it printed; a plain probe keeps
+    nothing.
+    """
+    if attempt["status"] == "error":
+        return "both"
+    if (attempt.get("tool") or "").strip().lower() in _PROBE_TOOLS:
+        return None
+    if _STATE_CHANGE.search(attempt.get("input_excerpt") or ""):
+        return "call"
+    if _ERROR_HINT.search(" ".join(attempt.get("result_excerpts") or [])):
+        return "result"
+    return None
 
 
 def _short(text, limit=EXCERPT_CHARS):
@@ -51,12 +128,12 @@ def _visible_summary(value):
     return result
 
 
-def _signal(kind, message, pattern, *, basis="wording"):
+def _signal(kind, message, pattern, *, basis="wording", limit=EXCERPT_CHARS):
     """Quote the actual match in the already-masked window, with source offsets."""
     text = message["text"]
     match = pattern.search(text)
     start = max(0, match.start() - 120) if match else 0
-    excerpt = text[start:start + EXCERPT_CHARS]
+    excerpt = text[start:start + limit]
     return {"kind": kind, "basis": basis, "actor": message["role"],
             "text": excerpt, "text_offset": start,
             "text_offset_basis": message["text_offset_basis"],
@@ -215,26 +292,16 @@ def _native_page(indexer, session_id, start, limit):
                            (session_id,)).fetchone()
         if row is None:
             raise ValueError("session_not_found")
-        cte, args = _native_projection(indexer, conn, session_id, records_only=True)
-        selected = conn.execute(cte + " SELECT message_index FROM native_records "
-                                "WHERE is_public=1 AND message_index>=? "
-                                "ORDER BY message_index LIMIT ?", [*args, start, limit + 1]).fetchall()
-        missing_time = conn.execute(cte + " SELECT 1 FROM native_records WHERE ts_ms IS NULL LIMIT 1", args).fetchone()
-    more, selected = len(selected) > limit, selected[:limit]
-    messages, errors = [], []
-    if missing_time:
+    # One projection pass per page: reading each slot on its own re-ran the
+    # numbered whole-session window once per message.
+    messages, more, next_start, errors = read_native_page(indexer, session_id, start, limit)
+    if any(message["ts_ms"] is None for message in messages):
         errors.append("native_untimestamped_slots_not_projected")
-    for item in selected:
-        try:
-            messages.append(read_native_message(indexer, session_id, item["message_index"]))
-        except ValueError as exc:
-            # One oversized/unsupported public part does not erase other cases.
-            errors.append({"message_index": item["message_index"], "code": str(exc)[:160]})
-    return messages, more, selected[-1]["message_index"] + 1 if more else None, {
+    return messages, more, next_start, {
         "project": redact_text(str(row["cwd"] or "unknown")),
         "source_capture": {"status": "not_applicable_native_projection"},
         "source_coverage": {"public_projection": "timestamped_native_public_records",
-                            "tool_call_identity": "not_exposed_by_existing_renderer"},
+                            "tool_call_identity": "native_public_call_id_when_present"},
         "trace_marker_coverage": {"source": indexer.source, "status": "not_instrumented",
                                   "observed_in_window": 0, "absence_is_not_proof": True,
                                   "effect_assessment": "not_performed"},
@@ -293,7 +360,16 @@ def _attempts(messages, all_messages):
             continue
         identity, issue = _safe_call_id(item)
         pairing, call, output = issue, None, None
-        if identity is not None:
+        if identity is not None and item.get("call_pairing") == "complete_record":
+            # A native terminal tool record holds the call input and its outcome
+            # under one id; that is a complete pair, not two half records.
+            group = by_call[identity]
+            if len(group["tool_use"]) + len(group["tool_result"]) > 1:
+                pairing = "ambiguous_call_id"
+            else:
+                call = output = item
+                pairing = "matched_call_id"
+        elif identity is not None:
             group = by_call[identity]
             if len(group["tool_use"]) > 1 or len(group["tool_result"]) > 1:
                 pairing = "ambiguous_call_id"
@@ -309,7 +385,9 @@ def _attempts(messages, all_messages):
                 pairing = "result_not_in_page" if item["kind"] == "tool_use" else "call_not_in_page"
         if call is None and output is None:
             call, output = (item, None) if item["kind"] == "tool_use" else (None, item)
-        items = [entry for entry in (call, output) if entry is not None]
+        # A self-paired record must not appear twice in its own evidence list.
+        items = [output] if call is not None and call is output else [
+            entry for entry in (call, output) if entry is not None]
         consumed.update(entry["message_index"] for entry in items)
         summary = (call or output).get("tool_summary") or {}
         result.append({
@@ -433,26 +511,50 @@ def _context_candidates(boundary, attempts, stopping):
 
 
 def _case(messages, all_messages, *, identity, project, start, page_more, last_group, source_info):
-    first, last = messages[0], messages[-1]
+    # Injected envelopes and plain tool traffic stay in the window counts but not
+    # in the case body; a case needs the human wording and the signal-bearing
+    # records, not every probe the agent ran.
+    folded = [{"message_index": item["message_index"], "shell": item["system_shell"]}
+              for item in messages if item.get("system_shell")]
+    kept = [item for item in messages if not item.get("system_shell")]
+    if not kept:
+        return None
+    first, last = kept[0], kept[-1]
     request = first if (first["role"] == "user" and first["kind"] not in ("tool_use", "tool_result")
-                        and not _followup(first["text"])) else None
+                        and not _followup(first["text"]) and not first.get("relay_envelope")) else None
     anchor = request["message_index"] if request else None
     segment_identity = [identity[key] for key in ("source", "store_id", "session_id")]
     segment_identity.extend(["request" if request else "continuation", anchor if request else first["message_index"]])
     digest = hashlib.sha256(json.dumps(segment_identity, ensure_ascii=False).encode()).hexdigest()[:32]
     attempts = _attempts(messages, all_messages)
     trace_events, trace_event_refs = _trace_events(messages, attempts)
+    # Retain a tool record only when it failed, changed state or anchors a marker.
+    retained_tools = set()
+    for attempt in attempts:
+        side = _attempt_retention(attempt)
+        call_index = attempt["call_message_index"]
+        if side in ("call", "both") and type(call_index) is int:
+            retained_tools.add(call_index)
+        if side in ("result", "both"):
+            retained_tools.update(attempt["result_message_indexes"])
+    retained_tools.update(item["message_index"] for item in kept if item.get("trace_markers"))
     evidence, requirements, evolution, signals, stop_candidates = [], [], [], [], []
     omitted = []
     for item in messages:
         index, role, kind, text = item["message_index"], item["role"], item["kind"], item["text"]
+        if item.get("system_shell"):
+            continue
+        if kind in ("tool_use", "tool_result") and index not in retained_tools:
+            omitted.append(index)
+            continue
         if (role == "assistant" and kind not in ("tool_use", "tool_result")
                 and item is not last and not item.get("trace_markers")
                 and not any(pattern.search(text) for pattern in (_FRICTION, _COMPLETION, _WAIT, _SOLUTION))):
             omitted.append(index)
             continue
         ref = f"m{index}"
-        excerpt = text[:EXCERPT_CHARS]
+        limit = _excerpt_limit(item, conclusion=role == "assistant")
+        excerpt = text[:limit]
         entry = {**identity, "id": ref, "kind": "message", "message_index": index,
                  "role": role, "message_kind": kind, "timestamp_ms": item.get("ts_ms"),
                  "text": excerpt, "char_count": item["char_count"], "text_offset": 0,
@@ -473,34 +575,36 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
         focus = None
         if role == "user" and kind not in ("tool_use", "tool_result"):
             event_kind = "request" if index == anchor else "user_followup_candidate"
-            requirements.append({"id": f"r{index}", "text": _short(text), "state": "recorded_wording",
+            requirements.append({"id": f"r{index}", "text": _short(text, HUMAN_EXCERPT_CHARS),
+                                 "state": "recorded_wording",
                                  "evidence": [ref], "completion": "unknown"})
             if _followup(text):
-                focus = _signal("user_correction_or_continuation_candidate", item, _FOLLOWUP)
+                focus = _signal("user_correction_or_continuation_candidate", item, _FOLLOWUP,
+                                limit=HUMAN_EXCERPT_CHARS)
                 signals.append(focus)
             if _STOP.search(text.strip()):
-                focus = _signal("user_stop_request", item, _STOP)
+                focus = _signal("user_stop_request", item, _STOP, limit=HUMAN_EXCERPT_CHARS)
                 stop_candidates.append(focus)
         if _FRICTION.search(text):
-            focus = _signal("friction_candidate", item, _FRICTION)
+            focus = _signal("friction_candidate", item, _FRICTION, limit=limit)
             signals.append(focus)
         if role == "assistant" and kind not in ("tool_use", "tool_result"):
             if _SOLUTION.search(text):
                 event_kind = "proposed_solution_or_explanation"
-                focus = _signal(event_kind, item, _SOLUTION)
+                focus = _signal(event_kind, item, _SOLUTION, limit=CONCLUSION_EXCERPT_CHARS)
                 signals.append(focus)
             if _COMPLETION.search(text):
                 event_kind = "assistant_completion_claim"
-                focus = _signal(event_kind, item, _COMPLETION)
+                focus = _signal(event_kind, item, _COMPLETION, limit=CONCLUSION_EXCERPT_CHARS)
                 signals.append(focus)
             if _WAIT.search(text):
-                focus = _signal("waiting_wording", item, _WAIT)
+                focus = _signal("waiting_wording", item, _WAIT, limit=limit)
                 stop_candidates.append(focus)
         if _tool_status(item) == "error":
-            focus = _signal("tool_error", item, _FRICTION, basis="structured_tool_result")
+            focus = _signal("tool_error", item, _FRICTION, basis="structured_tool_result", limit=limit)
             signals.append(focus)
         evolution.append({"id": f"event{index}", "actor": role, "kind": event_kind,
-                          "text": focus["text"] if focus else _short(text),
+                          "text": focus["text"] if focus else _short(text, limit),
                           "text_offset": focus["text_offset"] if focus else 0,
                           "text_offset_basis": item["text_offset_basis"],
                           "focus_signal": focus["kind"] if focus else None,
@@ -517,8 +621,11 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
     boundary = {"request_anchor": anchor, "first_message_index": first["message_index"],
                 "last_message_index": last["message_index"], "starts_mid_problem": request is None,
                 "continues_after_page": bool(last_group and page_more),
-                "segmentation": "user_message_heuristic", "may_need_merge": request is None or start > 0}
-    question = _short(request["text"]) if request else "原问题不在此窗口或指代未解；需结合前页核对。"
+                "segmentation": "user_message_heuristic",
+                "may_need_merge": request is None,
+                "merged_pages": 1, "page_starts": [start]}
+    question = (_short(request["text"], HUMAN_EXCERPT_CHARS) if request
+                else "原问题不在此窗口或指代未解；需结合前页核对。")
     title = _short(" ".join(request["text"].split()), 100) if request else f"问题续段：消息 {first['message_index']}（原问题待定位）"
     source_capture = source_info["source_capture"]
     return {
@@ -550,15 +657,114 @@ def _case(messages, all_messages, *, identity, project, start, page_more, last_g
                         "source_capture": source_capture, "source_coverage": source_info["source_coverage"],
                         "boundary": boundary, "reasons": reasons,
                         "omitted_non_signal_message_indexes": omitted,
+                        "folded_system_envelopes": folded,
                         "inspected_message_count": len(messages), "retained_message_count": len(evidence)},
     }
 
 
-def compress(indexer, session_id, *, source, store_id, index_revision, start=0, limit=100, system="unknown"):
+def _merge_previous_page(previous, cases, *, identity, start):
+    """Fold a leading page-boundary continuation back into its open case.
+
+    The caller passes the packet it already read for the preceding window. Only
+    that explicit, revision-bound packet can rejoin a fragment, so a page is
+    never silently recomputed from an unverified neighbor.
+    """
+    for key in ("source", "store_id", "session_id", "index_revision"):
+        if previous.get(key) != identity[key]:
+            raise ValueError("previous_page_mismatch")
+    if previous.get("next_start") != start or not isinstance(previous.get("cases"), list):
+        raise ValueError("previous_page_mismatch")
+    earlier = previous["cases"]
+    if not earlier or not cases:
+        return cases
+    open_case, head = earlier[-1], cases[0]
+    if not open_case["compression"]["boundary"].get("continues_after_page"):
+        return cases
+    if not head["compression"]["boundary"]["starts_mid_problem"]:
+        return cases
+    return [*earlier[:-1], _merge_cases(open_case, head), *cases[1:]]
+
+
+def _clone(value):
+    return json.loads(json.dumps(value, ensure_ascii=False))
+
+
+def _merge_cases(earlier, later):
+    """Join two windows of one problem without inventing a new anchor.
+
+    The result keeps the earlier identity, request anchor and title, so saving it
+    updates that generated case as a wider window instead of adding a headless
+    fragment. Attempt ids are renumbered because both windows start at a0.
+    """
+    merged = _clone(earlier)
+    seen = {item.get("message_index") for item in merged["evidence"]}
+    for item in later["evidence"]:
+        if item.get("message_index") not in seen:
+            merged["evidence"].append(_clone(item))
+            seen.add(item.get("message_index"))
+    merged["evidence"].sort(key=lambda item: item.get("message_index") or 0)
+    for group in ("requirements", "evolution", "signals", "trace_events"):
+        merged[group] = [*merged[group], *(_clone(item) for item in later[group])]
+    offset = len(merged["attempts"])
+    renumbered = {}
+    for number, attempt in enumerate(later["attempts"]):
+        item = _clone(attempt)
+        renumbered[attempt["id"]] = "a" + str(offset + number)
+        item["id"] = renumbered[attempt["id"]]
+        merged["attempts"].append(item)
+    for event in merged["trace_events"]:
+        attempt_id = event.get("attempt_ref")
+        if attempt_id in renumbered:
+            event["attempt_ref"] = renumbered[attempt_id]
+    merged["tags"] = sorted(set(merged["tags"]) | set(later["tags"]))
+    earlier_compression, later_compression = earlier["compression"], later["compression"]
+    boundary = {**earlier_compression["boundary"],
+                "last_message_index": later_compression["boundary"]["last_message_index"],
+                "continues_after_page": later_compression["boundary"]["continues_after_page"],
+                "request_anchor": earlier_compression["boundary"]["request_anchor"],
+                "starts_mid_problem": earlier_compression["boundary"]["starts_mid_problem"],
+                "merged_pages": earlier_compression["boundary"].get("merged_pages", 1) + 1,
+                "page_starts": [*earlier_compression["boundary"].get("page_starts", []),
+                                *later_compression["boundary"].get("page_starts", [])]}
+    reasons = [reason for reason in earlier_compression["reasons"]
+               if reason != "problem_may_continue_on_next_page"]
+    for reason in later_compression["reasons"]:
+        if reason != "request_anchor_outside_window_or_unclear" and reason not in reasons:
+            reasons.append(reason)
+    merged["stopping"] = {**later["stopping"], "candidates": [
+        *merged["stopping"]["candidates"],
+        *[item for item in later["stopping"]["candidates"]
+          if item not in merged["stopping"]["candidates"]]]}
+    merged["context_candidates"] = _context_candidates(boundary, merged["attempts"],
+                                                      merged["stopping"]["candidates"])
+    omitted = sorted(set(earlier_compression["omitted_non_signal_message_indexes"])
+                     | set(later_compression["omitted_non_signal_message_indexes"]))
+    merged["compression"] = {
+        **earlier_compression, "partial": bool(reasons), "boundary": boundary, "reasons": reasons,
+        "omitted_non_signal_message_indexes": omitted,
+        "folded_system_envelopes": [*earlier_compression.get("folded_system_envelopes", []),
+                                    *later_compression.get("folded_system_envelopes", [])],
+        "inspected_message_count": (earlier_compression["inspected_message_count"]
+                                    + later_compression["inspected_message_count"]),
+        "retained_message_count": len(merged["evidence"])}
+    earlier_reasons = {json.dumps(item, ensure_ascii=False, sort_keys=True)
+                       for item in earlier_compression["reasons"]}
+    remaining = [item for item in merged["now"]["remaining"]
+                 if json.dumps(item, ensure_ascii=False, sort_keys=True) not in earlier_reasons]
+    remaining.extend(reason if isinstance(reason, str) else json.dumps(reason, ensure_ascii=False)
+                     for reason in reasons)
+    merged["now"]["remaining"] = remaining
+    merged["trace_marker_coverage"]["observed_in_case"] = len(merged["trace_events"])
+    return merged
+
+def compress(indexer, session_id, *, source, store_id, index_revision, start=0, limit=100,
+             system="unknown", previous=None):
     """Return candidate cases; ``start`` is an absolute message-slot lower bound.
 
-    Paging never consumes prior summaries as facts. Boundary fragments remain
-    separate candidates with explicit continuation markers until reviewed.
+    Paging never consumes prior summaries as facts. A caller that continues a
+    session passes the packet it already read as ``previous`` so a leading
+    boundary fragment is rejoined to the open case; unchanged fragments keep
+    explicit continuation markers until reviewed.
     """
     if not isinstance(session_id, str) or not session_id or len(session_id) > 512:
         raise ValueError("session_id_required")
@@ -574,6 +780,8 @@ def compress(indexer, session_id, *, source, store_id, index_revision, start=0, 
         raise ValueError("invalid_limit")
     if not isinstance(system, str) or not system:
         raise ValueError("system_identity_required")
+    if previous is not None and not isinstance(previous, dict):
+        raise ValueError("previous_page_packet_required")
     loader = _indexed_page if uses_message_index(indexer) else _native_page
     messages, more, next_start, info = loader(indexer, session_id, start, limit)
     capture = info["source_capture"]
@@ -588,13 +796,26 @@ def compress(indexer, session_id, *, source, store_id, index_revision, start=0, 
                     session_id=session_id, index_revision=index_revision)
     groups = []
     for message in messages:
-        new_request = message["role"] == "user" and message["kind"] not in ("tool_use", "tool_result") and not _followup(message["text"])
-        if not groups or new_request:
+        # Only human wording opens a problem: injected envelopes and relayed
+        # answers stay in the window without becoming new cases.
+        shell = (_shell_kind(message["text"])
+                 if message["role"] == "user" and message["kind"] not in ("tool_use", "tool_result")
+                 else None)
+        if message["role"] == "user" and message["kind"] not in ("tool_use", "tool_result") and shell is None:
+            if _REPLY_ENVELOPE.match(message["text"].strip()):
+                message["relay_envelope"] = True
+            elif not _followup(message["text"]):
+                message["new_request"] = True
+        message["system_shell"] = shell
+        if not groups or message.get("new_request"):
             groups.append([])
         groups[-1].append(message)
-    cases = [_case(group, messages, identity=identity, project=info["project"], start=start,
-                   page_more=more, last_group=n == len(groups) - 1, source_info=info)
-             for n, group in enumerate(groups)]
+    cases = [case for case in (_case(group, messages, identity=identity, project=info["project"],
+                                     start=start, page_more=more, last_group=n == len(groups) - 1,
+                                     source_info=info)
+                               for n, group in enumerate(groups)) if case is not None]
+    if previous is not None:
+        cases = _merge_previous_page(previous, cases, identity=identity, start=start)
     return {
         "schema_version": SCHEMA_VERSION, **identity, "authorization": "context_only",
         "interpretation": "rule_derived_draft", "current_verification": "not_performed",
@@ -610,11 +831,13 @@ def compress(indexer, session_id, *, source, store_id, index_revision, start=0, 
         "freshness": "unknown", "redacted": True,
         "limits": {"max_messages": MAX_MESSAGES, "requested_messages": limit,
                    "body_page_chars": BODY_PAGE_CHARS, "excerpt_chars": EXCERPT_CHARS,
+                   "human_excerpt_chars": HUMAN_EXCERPT_CHARS,
+                   "conclusion_excerpt_chars": CONCLUSION_EXCERPT_CHARS,
                    "tool_metadata_chars": METADATA_CHARS},
         "extraction_guidance": [
             "这是带原始定位的自动候选；核对需求、纠偏、尝试、停止与效果，再写可复用解释。",
             "顺序相邻与词语命中只提供线索；没有证据时保留根因、解决状态和贡献归属为 unknown。",
-            "使用同一 index_revision 和 next_start 继续读取；分页续段需回源合并，不能直接当作独立结论。",
+            "使用同一 index_revision 和 next_start 继续读取；把上一页 packet 作为 previous 传入时，页首续段会并回未完结的问题锚点，否则续段单独保留、不能当作独立结论。",
             "消息被截断时按 evidence.next_text_offset 展开；隐藏块和未支持的来源内容不在覆盖内。",
             "无明确信号的中间助手解释可省略；省略序号保留在 compression.omitted_non_signal_message_indexes。",
             "工具调用仅按同页同问题的唯一完整 call ID 配对；结果成功不等于任务成功。",

@@ -362,7 +362,7 @@ class HistoryReader:
                     pass
         return service.handoff(self.__indexer, session_id, include_plans=include_plans)
 
-    def compress(self, session_id, *, start=0, limit=100, index_revision=None):
+    def compress(self, session_id, *, start=0, limit=100, index_revision=None, previous=None):
         """Extract problem drafts from a bounded public window, without writes.
 
         Pagination uses original message slots, including hidden slots. A later
@@ -386,7 +386,7 @@ class HistoryReader:
                 raise ValueError('index_revision_changed: restart from start 0')
             result = compress(view, session_id, source=self.__source, system=system,
                               store_id=source_store_id(system, self.__source, view),
-                              index_revision=before, start=start, limit=limit)
+                              index_revision=before, start=start, limit=limit, previous=previous)
             receipt = self.__index_receipt(view)
             receipt['partial'] = bool(result.get('partial') or receipt.get('partial'))
             result.update(receipt)
