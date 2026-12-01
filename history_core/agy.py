@@ -23,7 +23,12 @@ from .sources import (Indexer, _claude_format_tool_result, _claude_format_tool_u
                       _claude_summarize_tool_use, parse_ts)
 from .titles import is_context_title, meaningful_user_title
 
+# Decoded step payload for one session: this is what has to fit in memory.
 MAX_SESSION_BYTES = 64 * 1024 * 1024
+# Physical DB+WAL bytes copied into a private snapshot. The copy streams 1 MiB
+# chunks into a temporary file, so this bounds disk I/O and runtime rather than
+# RAM: a 97 MiB store whose decoded payload is 30 MiB is a legitimate read.
+MAX_SOURCE_BYTES = 512 * 1024 * 1024
 MAX_SESSION_STEPS = 20000
 MAX_STORE_SESSIONS = 10000
 MAX_AUDIT_BYTES = 2 * 1024 * 1024
@@ -206,14 +211,17 @@ def _session_data(path, summary):
             'unsupported_steps': [], 'records': [], 'source_bytes': 0, 'payload_bytes': 0}
 
 
-def read_agy_session(path, *, summary=None, max_bytes=MAX_SESSION_BYTES):
+def read_agy_session(path, *, summary=None, max_bytes=MAX_SESSION_BYTES,
+                     source_bytes=MAX_SOURCE_BYTES):
     """Decode one bounded SQLite snapshot; legacy .pb stays metadata-only.
 
     No brain directory, current project files, logs, or credentials are read.
     Unsupported formats/types are surfaced, never scanned for printable text.
-    max_bytes caps combined physical source I/O: summary DB/WAL, when needed,
-    plus conversation DB/WAL. payload_bytes separately reports decoded BLOB
-    bytes. SQLite page overhead and other tables also consume the I/O budget.
+    max_bytes caps decoded step payload, the part that is held in memory;
+    source_bytes caps combined physical source I/O (summary DB/WAL, when needed,
+    plus conversation DB/WAL), which only occupies a private temporary file.
+    SQLite page overhead and other tables consume the I/O budget, not the
+    decoded one.
     """
     path = Path(path)
     session_id = path.stem
@@ -221,7 +229,7 @@ def read_agy_session(path, *, summary=None, max_bytes=MAX_SESSION_BYTES):
         raise ValueError('invalid_agy_session_id')
     if path.is_symlink() or path.parent.is_symlink():
         raise ValueError('source_symlink_not_allowed')
-    budget = _ReadBudget(max_bytes)
+    budget = _ReadBudget(source_bytes)
     summary = _summary(path, session_id, budget) if summary is None else summary
     result = _session_data(path, summary)
     result['source_bytes'] = budget.limit - budget.remaining

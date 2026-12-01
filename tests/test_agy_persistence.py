@@ -10,7 +10,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
-from history_core.agy import AgyIndexer, MAX_SESSION_BYTES
+from history_core.agy import AgyIndexer, MAX_SOURCE_BYTES
 from test_agy import blob, step
 
 
@@ -277,7 +277,7 @@ class AgyPersistenceTests(unittest.TestCase):
     def test_partial_coverage_and_static_oversized_session_are_persisted(self):
         path = self.write('large', 'not read')
         with path.open('r+b') as stream:
-            stream.truncate(MAX_SESSION_BYTES + 1)
+            stream.truncate(MAX_SOURCE_BYTES + 1)
         self.write('one', 'ordinary')
         from history_core.agy import read_agy_session
         with patch('history_core.agy.read_agy_session', wraps=read_agy_session) as decode:
@@ -286,8 +286,8 @@ class AgyPersistenceTests(unittest.TestCase):
         coverage = reader.coverage()
         self.assertEqual(coverage['partial_sessions'], 1)
         error = coverage['session_errors'][0]
-        self.assertEqual(error['limit_bytes'], MAX_SESSION_BYTES)
-        self.assertGreater(error['size_bytes'], MAX_SESSION_BYTES)
+        self.assertEqual(error['limit_bytes'], MAX_SOURCE_BYTES)
+        self.assertGreater(error['size_bytes'], MAX_SOURCE_BYTES)
         reader.conn.close()
         with patch('history_core.agy.read_agy_session', side_effect=AssertionError('unchanged partial source must not reread')):
             warm = self.reader()

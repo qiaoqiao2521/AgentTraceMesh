@@ -1,4 +1,10 @@
-"""Bounded JSONL prefixes from one pinned descriptor; no source writes."""
+"""Bounded JSONL prefixes from one pinned descriptor; no source writes.
+
+Strict capture reads the whole file into one buffer, so it keeps a raw-byte gate.
+Projected capture streams the same descriptor and discards image and oversized
+payloads before anything is retained: there the gate belongs to the projected
+text, not to the size of the file on disk.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -8,6 +14,10 @@ import stat
 from datetime import datetime, timezone
 
 DEFAULT_CAPTURE_BYTES = 128 * 1024 * 1024
+# A projected pass keeps only rendered public text, so a 300 MiB recording whose
+# bulk is base64 images stays cheap. The source gate is a streaming safety valve
+# (and a bound on how long one refresh may run), not a content judgement.
+PROJECTED_SOURCE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_CAPTURE_LINE_BYTES = 8 * 1024 * 1024
 
 
@@ -27,9 +37,12 @@ class JsonlCapture:
     immutability or a filesystem-atomic snapshot under arbitrary rewrites.
     """
 
-    def __init__(self, path, *, max_bytes=DEFAULT_CAPTURE_BYTES, capture_mode='strict', directory_fd=None):
+    def __init__(self, path, *, max_bytes=DEFAULT_CAPTURE_BYTES, capture_mode='strict',
+                 directory_fd=None, source_max_bytes=PROJECTED_SOURCE_BYTES):
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError('invalid_capture_budget')
+        if type(source_max_bytes) is not int or source_max_bytes <= 0:
+            raise ValueError('invalid_source_budget')
         if capture_mode not in ('strict', 'projected'):
             raise ValueError('invalid_capture_mode')
         self.capture_mode = capture_mode
@@ -37,6 +50,7 @@ class JsonlCapture:
         self.directory_fd = directory_fd
         self.path = path
         self.max_bytes = max_bytes
+        self.source_max_bytes = max(source_max_bytes, max_bytes)
         self.stream = None
 
     def __enter__(self):
@@ -52,15 +66,19 @@ class JsonlCapture:
             if not stat.S_ISREG(self.initial.st_mode):
                 raise CaptureError('capture_regular_file_required')
             self._check_identity()
-            if self.initial.st_size > self.max_bytes:
-                raise CaptureError('capture_budget_exceeded')
             if self.capture_mode == 'projected':
+                if self.initial.st_size > self.source_max_bytes:
+                    raise CaptureError('capture_source_budget_exceeded')
                 from .projection import ProjectedRecords
                 self.projection = ProjectedRecords()
-                self.captured_through, self.prefix_hash = self.projection.capture(self.stream, self.initial.st_size)
+                # max_bytes bounds the retained projection here, not the source.
+                self.captured_through, self.prefix_hash = self.projection.capture(
+                    self.stream, self.initial.st_size, max_bytes=self.max_bytes)
                 if not self.captured_through:
                     raise CaptureError('capture_no_complete_lines')
                 return self
+            if self.initial.st_size > self.max_bytes:
+                raise CaptureError('capture_budget_exceeded')
             remaining = self.initial.st_size
             lines = []
             while remaining:
@@ -132,6 +150,9 @@ class JsonlCapture:
                           else json.dumps({'capture': self.metadata}, sort_keys=True))
         if self.projection:
             self.metadata.update(self.projection.metadata())
+            # Keep the raw size visible: callers must be able to tell how much
+            # of the source the projection dropped without reopening it.
+            self.metadata['source_bytes'] = self.initial.st_size
             self.signature = json.dumps(['projected', self.metadata['projection_version'], stat_signature(final),
                                          length, self.prefix_hash])
         return self.metadata

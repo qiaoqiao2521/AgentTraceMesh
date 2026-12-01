@@ -152,6 +152,43 @@ class ActiveCaptureTests(unittest.TestCase):
         self.assertEqual(self.texts(), ['BEFORE'])
         self.assertEqual(self.revision(), before)
 
+    def test_projected_capture_streams_sources_above_the_raw_budget(self):
+        from history_core import HistoryReader
+        # The recording is dominated by a base64 image: far larger than the raw
+        # budget, but tiny once the image is projected away.
+        extra = json.dumps({'timestamp': '2026-10-19T00:00:02Z', 'type': 'response_item',
+                            'payload': {'type': 'message', 'role': 'user', 'content': [
+                                {'type': 'input_text', 'text': 'AFTER-PROJECTION'},
+                                {'type': 'input_image',
+                                 'image_url': 'data:image/png;base64,' + 'A' * 200000}]}},
+                           ensure_ascii=False) + '\n'
+        self.path.write_bytes(recording() + extra.encode())
+        with HistoryReader('codex', self.root, self.base / 'projected-cache',
+                           capture_mode='projected') as reader:
+            receipt = reader.refresh(max_bytes=4096)
+            self.assertEqual(receipt['failed'], 0)
+            capture = receipt['sessions'][0]['source_capture']
+            self.assertEqual(capture['capture_mode'], 'projected')
+            self.assertGreater(capture['source_bytes'], 4096)
+            self.assertLess(capture['projected_bytes'], 4096)
+            self.assertEqual(capture['image_fields'], 1)
+            self.assertGreaterEqual(capture['omitted_bytes'], 200000)
+            result = reader.search(query='AFTER-PROJECTION', limit=5)
+            self.assertEqual([item['id'] for item in result['items']], ['fixture'])
+            msg = reader.message('fixture', 1, index_revision=result['index_revision'])
+            self.assertIn('AFTER-PROJECTION', msg['text'])
+
+    def test_projected_text_budget_still_stops_oversized_content(self):
+        from history_core import HistoryReader
+        self.path.write_bytes(recording() + message('TEXT-' * 1000))
+        with HistoryReader('codex', self.root, self.base / 'projected-budget',
+                           capture_mode='projected') as reader:
+            receipt = reader.refresh(max_bytes=1024)
+            self.assertEqual(receipt['failed'], 1)
+            self.assertIn('projection_budget_exceeded', receipt['sessions'][0]['error'])
+            self.assertEqual(reader.search(query='TEXT-', limit=5)['items'], [])
+            self.assertEqual(reader.search(query='BEFORE', limit=5)['items'], [])
+
     def test_targeted_capture_never_prunes_or_replaces_unselected_recording(self):
         self.indexer.scan_sessions()
         duplicate = self.root / 'copied.jsonl'

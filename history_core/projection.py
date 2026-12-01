@@ -218,10 +218,17 @@ class ProjectedRecords:
         self.spool = tempfile.TemporaryFile()
         self.stats = dict(image_fields=0, lossy_fields=0, omitted_bytes=0, omitted_lines=0,
                           skipped_lines=0, complete_lines=0)
+        self.projected_bytes = 0
         self.ref = {}
         self.model = ''
 
-    def capture(self, stream, size):
+    def capture(self, stream, size, *, max_bytes=None):
+        """Stream the source in blocks; only retained records reach the spool.
+
+        max_bytes bounds retained projection bytes. The raw source may be far
+        larger: images and oversized fields are counted, then discarded, so peak
+        memory stays at one block plus the renderer's own bounded buffers.
+        """
         digest = hashlib.sha256()
         through = start = offset = 0
         committed = None
@@ -243,13 +250,13 @@ class ProjectedRecords:
                 part = block[pos:end]
                 if (line is None and lf >= 0 and len(part) <= IMAGE_MIN
                         and part.count(b'{') + part.count(b'[') <= 128):
-                    self._write(part, start, offset + lf + 1)
+                    self._write(part, start, offset + lf + 1, max_bytes=max_bytes)
                 else:
                     if line is None:
                         line = _Line()
                     line.feed(part)
                     if lf >= 0:
-                        self._write(line.out, start, offset + lf + 1, line)
+                        self._write(line.out, start, offset + lf + 1, line, max_bytes=max_bytes)
                 if lf >= 0:
                     line = None
                     start = offset + lf + 1
@@ -257,7 +264,7 @@ class ProjectedRecords:
             offset += len(block)
         return through, committed.hexdigest() if committed else None
 
-    def _write(self, body, start, end, line=None):
+    def _write(self, body, start, end, line=None, *, max_bytes=None):
         stats = self.stats
         stats['complete_lines'] += 1
         invalid = line and (line.invalid or line.short is not None or len(body) > RECORD_BYTES)
@@ -280,6 +287,9 @@ class ProjectedRecords:
                 stats[key] += value
         if invalid or (line and line.stats['omitted_bytes']):
             stats['omitted_lines'] += 1
+        if max_bytes is not None and self.projected_bytes + len(body) > max_bytes:
+            raise ValueError('projection_budget_exceeded')
+        self.projected_bytes += len(body)
         self.spool.write(_HEADER.pack(start, end, len(body)))
         self.spool.write(body)
 
@@ -292,6 +302,7 @@ class ProjectedRecords:
 
     def metadata(self):
         return dict(projection_version=PROJECTION_VERSION, capture_mode='projected',
+                    projected_bytes=self.projected_bytes,
                     index_coverage='partial' if self.stats['lossy_fields'] or self.stats['skipped_lines']
                                    else 'images_omitted' if self.stats['image_fields'] else 'complete',
                     **self.stats)

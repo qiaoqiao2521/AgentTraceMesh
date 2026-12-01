@@ -265,7 +265,9 @@ class AgyTests(unittest.TestCase):
                 reader.build_session_audit('synthetic')
 
     def test_oversized_db_or_wal_keeps_other_sessions_searchable(self):
-        from history_core.agy import MAX_SESSION_BYTES
+        # The physical snapshot budget is the gate here; the decoded payload cap
+        # is tested separately, because a large store may hold little text.
+        from history_core.agy import MAX_SOURCE_BYTES
         from history_core import service
         for suffix in ('', '-wal'):
             with self.subTest(suffix=suffix):
@@ -273,7 +275,7 @@ class AgyTests(unittest.TestCase):
                 path = self.write([(14, 3, 0, step(14, blob(1, 'unavailable body')))], sid=sid)
                 oversized = Path(str(path) + suffix)
                 with oversized.open('ab') as stream:
-                    stream.truncate(MAX_SESSION_BYTES + 1)
+                    stream.truncate(MAX_SOURCE_BYTES + 1)
         self.write([(14, 3, 0, step(14, blob(1, 'late intact message')))], sid='z-good')
         before = self.fingerprints()
         reader = self.reader()
@@ -286,8 +288,8 @@ class AgyTests(unittest.TestCase):
         for detail in coverage['session_errors']:
             self.assertEqual(detail['error_code'], 'agy_source_limit_exceeded')
             self.assertEqual(detail['reason'], 'physical_source_bytes')
-            self.assertEqual(detail['limit_bytes'], MAX_SESSION_BYTES)
-            self.assertEqual(detail['budget_remaining_bytes'], MAX_SESSION_BYTES)
+            self.assertEqual(detail['limit_bytes'], MAX_SOURCE_BYTES)
+            self.assertEqual(detail['budget_remaining_bytes'], MAX_SOURCE_BYTES)
             self.assertGreater(detail['size_bytes'], detail['limit_bytes'])
             self.assertEqual(detail['path'], str(self.root / 'conversations' / (detail['session_id'] + '.db')))
             metadata = reader.get_session_metadata(detail['session_id'])
@@ -404,8 +406,8 @@ class AgyTests(unittest.TestCase):
         path = self.write([(14, 3, 0, step(14, blob(1, 'Small payload')))])
         physical_bytes = self.summaries.stat().st_size + path.stat().st_size
         with self.assertRaisesRegex(ValueError, 'source_limit_exceeded'):
-            read_agy_session(path, max_bytes=physical_bytes - 1)
-        data = read_agy_session(path, max_bytes=physical_bytes)
+            read_agy_session(path, source_bytes=physical_bytes - 1)
+        data = read_agy_session(path, source_bytes=physical_bytes)
         self.assertEqual(data['source_bytes'], physical_bytes)
         self.assertLess(data['payload_bytes'], data['source_bytes'])
 
@@ -414,7 +416,7 @@ class AgyTests(unittest.TestCase):
         # A valid tiny session cannot bypass its budget through a large summary.
         with patch('history_core.agy.os.open', side_effect=AssertionError('No source file may be copied')):
             with self.assertRaisesRegex(ValueError, 'source_limit_exceeded'):
-                read_agy_session(path, max_bytes=self.summaries.stat().st_size - 1)
+                read_agy_session(path, source_bytes=self.summaries.stat().st_size - 1)
 
     def test_db_plus_wal_is_preflighted_before_copying_the_database(self):
         from history_core.agy import _read_only, _ReadBudget
