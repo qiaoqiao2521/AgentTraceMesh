@@ -641,8 +641,12 @@ $('drawerHideDraftBtn').addEventListener('click', () => { $('drawerDraftBox').hi
 $('drawerMoreBtn').addEventListener('click', () => loadDrawerMessages(true));
 
 async function bootStudio() {
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlTab = urlParams.get('tab');
   if (urlTab) setTab(urlTab, false);
+  if (urlParams.get('store_key') && urlParams.get('session')) {
+    openDrawer(urlParams.get('store_key'), urlParams.get('session'));
+  }
   const [storesRes] = await Promise.allSettled([
     apiGet('/api/reuse/omni-stores'),
     loadWechatStudio(),

@@ -65,7 +65,7 @@ python3 app.py --demo --data-dir ./demo/.data
 python3 app.py --data-dir ~/.cache/agenttracemesh
 ```
 
-Web 界面提供按项目阅读、搜索、日简报、证据选择与交接预览。Linux 下还可通过 `/studio` 进入跨来源、跨槽位工作台（依赖本地可用的历史与派生缓存）。
+Web 界面提供按项目阅读、搜索、日简报、证据选择与交接预览。[项目资产视图](docs/project-assets.md)（本地 `/assets`）提供跨来源文件树、星图、Agent 归因及 Token 覆盖。Linux 下还可通过 `/studio` 进入跨来源、跨槽位工作台（依赖本地可用的历史与派生缓存）。
 
 <details>
 <summary>启动配置与桌面入口</summary>

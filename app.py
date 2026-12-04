@@ -455,6 +455,9 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/history":
             self.path = "/index.html"
             return super().do_GET()
+        if parsed.path == "/assets":
+            self.path = "/assets.html"
+            return super().do_GET()
         if parsed.path == "/studio":
             self.path = "/studio.html"
             return super().do_GET()
@@ -599,13 +602,19 @@ class Handler(SimpleHTTPRequestHandler):
         if endpoint == 'health':
             return self.send_json(health(self._source_backends, demo=self._demo,
                 system=self._runtime_system, version=Path(__file__).with_name('VERSION').read_text().strip()))
-        if endpoint in ('omni-stores', 'omni-search', 'omni-radar', 'omni-messages', 'wechat-studio'):
+        if endpoint in ('omni-stores', 'omni-search', 'omni-radar', 'omni-messages', 'wechat-studio', 'project-assets'):
             from history_core import omni
             try:
                 demo_dir = None
                 if self._demo:
                     sample_backend = next(iter(self._source_backends.values()), None)
                     demo_dir = getattr(sample_backend, 'data_dir', None) if sample_backend else None
+                if endpoint == 'project-assets':
+                    from history_core.project_assets import project_assets
+                    return self.send_json(project_assets(
+                        project_id=value('project_id', ''), demo=self._demo, data_dir=demo_dir,
+                        include_archives=value('archives', '') in ('1', 'true', 'yes'),
+                    ))
                 if endpoint == 'omni-stores':
                     stores = omni.discover_omni_stores(demo_dir, demo=self._demo)
                     return self.send_json({'stores': stores, 'total_stores': len(stores),

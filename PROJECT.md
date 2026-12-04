@@ -64,6 +64,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 
 ## Current Priority
 
+2026-12-04：[项目资产可视化与归因](plans/project-assets-20261204/task_plan.md)。借鉴 Orbital 资产呈现，复用 Omni 只读索引，提供文件树、星图、Token 覆盖与会话级归因；保持 MIT 独立实现与宿主/SpecMesh 职责边界。真实库、浏览器及 CI 验收待确认。
+
 2026-11-26：[记忆插件迁移](plans/memory-plugin-migration-20261126/task_plan.md)。将既有 DSH
 陪伴记忆插件及研究记录从 CM 迁入 TraceMesh，包名 `@tracemesh/dsh-companion-memory`，CLI
 `tracemesh-memory`；原数据目录保持兼容，私人数据仅经明确选择的导入处理。源码验证、发布与

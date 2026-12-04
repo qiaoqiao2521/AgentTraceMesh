@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目资产 · AgentTraceMesh</title>
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/assets.css">
+</head>
+<body>
+<main class="studio-app assets-app">
+<header class="studio-topbar"><div><h1>项目资产</h1><p class="muted">Agent 贡献、Token 与历史文件成果</p></div>
+<nav class="topbar-links" aria-label="工作台导航"><a class="ghost-link" href="/workspace">经典工作台</a><a class="ghost-link" href="/studio">Studio</a></nav></header>
+<div class="asset-toolbar">
+<label>项目<select id="assetProject"><option value="">选择项目</option></select></label>
+<label class="check-pill"><input type="checkbox" id="assetArchives">包含历史归档</label>
+<button id="assetReload" class="btn-secondary" type="button">刷新视图</button>
+</div>
+<p id="assetStatus" class="muted" role="status" aria-live="polite">读取现有索引…</p>
+<div id="assetContent" hidden>
+<section class="cockpit-strip" id="assetStats" aria-label="资产统计"></section>
+<p class="muted asset-note">仅统计可读索引的历史录制；工具记录不等于成功写入，历史文件不等于当前项目事实。Token 未记录时显示未知。</p>
+<section class="asset-panel"><h2>Agent 贡献</h2><div id="assetAgents"></div></section>
+<section class="asset-panel">
+<div class="asset-toolbar">
+<div role="group" aria-label="资产视图"><button id="assetTreeBtn" class="btn-secondary" type="button" aria-pressed="true">文件树</button> <button id="assetOrbitBtn" class="btn-secondary" type="button" aria-pressed="false">资产星图</button></div>
+<label>筛选<input id="assetFilter" type="search" placeholder="文件名 / Agent" autocomplete="off"></label>
+<label>类别<select id="assetCategory"><option value="">全部</option><option value="memory">项目记忆相关</option><option value="artifact">文档与媒体成果</option><option value="work_file">工作文件</option></select></label>
+<label>证据<select id="assetSignal"><option value="">全部</option><option value="tool_record">工具写入/编辑</option><option value="inferred">推断或未知</option><option value="remote_record">远程记录</option></select></label>
+</div>
+<p id="assetViewStatus" class="muted" role="status"></p>
+<div class="asset-columns"><div><div id="assetTree"></div><div id="assetOrbit" hidden></div><div id="assetLegend"></div></div>
+<aside id="assetDetail" class="asset-panel asset-detail" aria-label="文件归因详情"><p class="muted">选择文件查看来源及会话证据。</p></aside></div>
+</section>
+</div>
+</main>
+<script type="module" src="/assets.js"></script>
+</body></html>

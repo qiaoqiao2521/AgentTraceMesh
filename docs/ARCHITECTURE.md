@@ -26,6 +26,10 @@ A dependency-free Python HTTP server indexes local Agent histories into per-sour
 
 ## Components
 
+### Project assets
+
+`project_assets.py` projects existing Omni indexes into bounded read-only project inventories, recording-level Token coverage and scoped historical file attribution. `static/assets.*` provides tree/orbit views and links to the existing session drawer. No new store or project filesystem scan; footprint signals are not verified writes. See [contract](project-assets.md).
+
 ### Optional personal memory plugin
 
 TraceMesh owns the migrated DSH companion-memory implementation and its ongoing

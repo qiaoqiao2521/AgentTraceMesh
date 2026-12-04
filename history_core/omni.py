@@ -1398,6 +1398,10 @@ def main(argv: list[str] | None = None) -> int:
     sp_msg.add_argument('--limit', type=int, default=50)
     sp_msg.add_argument('--offset', type=int, default=0)
 
+    sp_assets = sub.add_parser('assets', help='Read-only project asset inventory and historical attribution')
+    sp_assets.add_argument('--project-id', default='')
+    sp_assets.add_argument('--include-archives', action='store_true')
+
     sp_vault = sub.add_parser('vault', help='Query the curated Personal Experience Vault for WeChat Slot 3')
     sp_vault.add_argument('--category', default='', choices=('', 'focus_main', *TOPIC_RULES.keys()))
     sp_vault.add_argument('--query', '-q', default='')
@@ -1434,6 +1438,10 @@ def main(argv: list[str] | None = None) -> int:
             topic=args.topic, limit=args.limit, demo=args.demo,
             data_dir=args.data_dir, include_archives=args.include_archives,
         )
+    elif args.command == 'assets':
+        from .project_assets import project_assets
+        out = project_assets(project_id=args.project_id, demo=args.demo, data_dir=args.data_dir,
+                             include_archives=args.include_archives)
     elif args.command == 'messages':
         out = omni_session_messages(
             args.store_key, args.session_id, offset=args.offset, limit=args.limit,
