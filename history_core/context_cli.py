@@ -68,6 +68,7 @@ def main(argv=None):
     parser.add_argument('--request', type=Path, required=True, help='Current task and evidence needs, not a historical instruction')
     parser.add_argument('--previous', type=Path, help='Prior context result for duplicate/retry suppression')
     parser.add_argument('--retrieve', action='store_true', help='Allow case-first lookup and one explicitly selected history source')
+    parser.add_argument('--track-task', help='Opt in to local task/case-revision offer accounting')
     parser.add_argument('--directory', type=Path, help='Same case directory as recall and compress --save')
     parser.add_argument('--source', type=canonical_source, choices=SOURCES)
     parser.add_argument('--source-path', type=Path)
@@ -79,6 +80,12 @@ def main(argv=None):
         result = recover(request, previous=previous, retrieve=args.retrieve,
                          directory=args.directory, source=args.source,
                          source_path=args.source_path, data_dir=args.data_dir)
+        if args.track_task:
+            from .knowledge import observe_receipt
+            try:
+                result['knowledge_observation'] = observe_receipt(args.directory, args.track_task, result)
+            except (ValueError, OSError, TypeError, RecursionError) as exc:
+                result['knowledge_observation'] = {'partial': True, 'error': redact_text(str(exc))}
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         return 1 if result.get('status') == 'blocked' else 0
     except (ValueError, OSError, TypeError, KeyError, RecursionError, sqlite3.Error) as exc:

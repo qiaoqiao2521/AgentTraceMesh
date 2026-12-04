@@ -26,6 +26,10 @@ A dependency-free Python HTTP server indexes local Agent histories into per-sour
 
 ## Components
 
+### Knowledge lifecycle
+
+`knowledge.py` manages reserved metadata inside existing problem-case JSON files: explicit state transitions, pins, revision-bound candidate offers, review/application/outcome reports and bounded local aggregation. `recall` excludes archived cases; opt-in `--track-task` on recall/context records offers. Current evidence authority stays with the host. See [contract](knowledge-lifecycle.md).
+
 ### Project assets
 
 `project_assets.py` projects existing Omni indexes into bounded read-only project inventories, recording-level Token coverage and scoped historical file attribution. `static/assets.*` provides tree/orbit views and links to the existing session drawer. No new store or project filesystem scan; footprint signals are not verified writes. See [contract](project-assets.md).

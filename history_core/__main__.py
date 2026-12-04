@@ -74,6 +74,7 @@ def _recall_main(argv):
         prog='python3 -m history_core recall',
         description='Recall problem cases first; optionally search one explicit history source on a miss.')
     parser.add_argument('--query', required=True)
+    parser.add_argument('--track-task', help='Opt in to local task/case-revision offer accounting')
     parser.add_argument('--directory', type=Path, help='Same local case directory used by compress --save')
     parser.add_argument('--project', help='Exact recorded project scope')
     parser.add_argument('--limit', type=int, default=5)
@@ -86,6 +87,12 @@ def _recall_main(argv):
     try:
         result = recall(args.query, directory=args.directory, project=args.project, limit=args.limit,
                         source=args.source, source_path=args.source_path, data_dir=args.data_dir)
+        if args.track_task:
+            from .knowledge import observe_receipt
+            try:
+                result['knowledge_observation'] = observe_receipt(args.directory, args.track_task, result)
+            except (ValueError, OSError, TypeError, RecursionError) as exc:
+                result['knowledge_observation'] = {'partial': True, 'error': redact_text(str(exc))}
         print(json.dumps(result, ensure_ascii=False))
         return 1 if result.get('partial') else 0
     except (ValueError, OSError, TypeError, KeyError, RecursionError, sqlite3.Error) as exc:
@@ -96,6 +103,9 @@ def _recall_main(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'knowledge':
+        from .knowledge import main as knowledge_main
+        return knowledge_main(argv[1:])
     if argv and argv[0] == 'cases':
         return _cases_main(argv[1:])
     if argv and argv[0] == 'recall':

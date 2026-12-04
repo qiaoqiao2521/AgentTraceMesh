@@ -1,0 +1,14 @@
+.knowledge-funnel-row {display:grid;grid-template-columns:minmax(90px,1fr) minmax(100px,3fr) minmax(42px,1fr);align-items:center;gap:12px;padding:6px 0}
+.knowledge-list-item {display:block;width:100%;text-align:left;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);margin:5px 0;cursor:pointer;overflow-wrap:anywhere}
+.knowledge-list-item[aria-pressed=true],.knowledge-list-item:hover {border-color:var(--primary)}
+.knowledge-list-item strong,.knowledge-list-item span {display:block}
+#knowledgeList {max-height:640px;overflow:auto}
+#knowledgeDetail {overflow-wrap:anywhere}
+#knowledgeDetail a {color:var(--primary)}
+#knowledgeDetail ul {padding-left:20px}
+#knowledgeDetail li {margin:6px 0}
+#knowledgeActionForm {display:grid;gap:9px;margin-top:16px;border-top:1px solid var(--border);padding-top:12px}
+#knowledgeActionForm label {display:grid;gap:4px;font-size:13px}
+#knowledgeActionForm input,#knowledgeActionForm select,.asset-toolbar input[type=text] {min-width:0;width:100%;padding:8px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:6px}
+#knowledgeProject {width:min(480px,78vw)}
+.knowledge-outcome {font-size:13px;color:var(--muted)}

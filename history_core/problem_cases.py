@@ -210,6 +210,7 @@ def _reference_warnings(case):
 def _generation_digest(case):
     """Hash saved, normalized content, including metadata except its own hash."""
     value = dict(case)
+    value.pop("knowledge_lifecycle", None)  # mutable accounting is not an authored edit
     generation = dict(value.get("generation") or {})
     generation.pop("content_digest", None)
     value["generation"] = generation
@@ -447,17 +448,24 @@ def list_cases(directory=None, *, query="", project=None, offset=0, limit=20):
                 records[identity] = (case, origin, warnings)
             except (OSError, ValueError, TypeError, RecursionError) as exc:
                 errors.append(_error(path.stem, origin, exc))
+    from .knowledge import metadata, revision, FIELD
     terms = query.casefold().split()
     items = []
     for identity in sorted(records):
         case, origin, warnings = records[identity]
         if project is not None and case["project"] != project:
             continue
-        haystack = json.dumps(case, ensure_ascii=False).casefold()
+        try:
+            lifecycle = metadata(case)
+        except (ValueError, TypeError, RecursionError) as exc:
+            errors.append(_error(identity, origin, exc))
+            continue
+        haystack = json.dumps({k: v for k, v in case.items() if k != FIELD}, ensure_ascii=False).casefold()
         if any(term not in haystack for term in terms):
             continue
         item = {key: case[key] for key in ("id", "title", "project", "question", "tags", "now")}
         item.update(**_labels(case, warnings), origin=origin, warnings=warnings,
+                    case_revision=revision(case), lifecycle_status=lifecycle["status"], pinned=lifecycle["pinned"],
                     next_action=_first(case["reuse"]["steps"]) or _first(case["now"]["remaining"]) or "unknown")
         items.append(item)
     total = len(items)
@@ -485,9 +493,24 @@ def get_case(directory, case_id):
     raise ValueError("case_not_found")
 
 
-def save_case(directory, data, *, _expected_revision=_ANY_REVISION):
+def save_case(directory, data, *, _expected_revision=_ANY_REVISION, _knowledge_update=False):
+    from .knowledge import prepare_save
     case, warnings = _normalize(data)
     root = _directory(directory)
+    target_path = root / (case["id"] + ".json")
+    try:
+        previous, observed = _read_case_raw(target_path, case["id"], max_bytes=_MAX_CASE_BYTES)
+        previous, _ = _normalize(previous, case["id"])
+    except FileNotFoundError:
+        previous, observed = None, None
+    if _expected_revision is not _ANY_REVISION and observed != _expected_revision:
+        raise ValueError("case_changed_during_save")
+    if _knowledge_update and (_expected_revision is _ANY_REVISION or previous is None):
+        raise ValueError("knowledge_update_requires_existing_revision")
+    _expected_revision = observed
+    case = prepare_save(case, previous, managed_update=_knowledge_update)
+    if len(json.dumps(case, ensure_ascii=False, indent=2, allow_nan=False).encode()) + 1 > _MAX_CASE_BYTES:
+        raise ValueError("case_read_limit_exceeded")
     root.mkdir(parents=True, exist_ok=True)
     directory_fd = (os.open(root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
                     if _supports_directory_fd() else None)
@@ -602,7 +625,11 @@ def save_generated_cases(directory, packet):
             status, reason = "saved", None
             if target.exists() or target.is_symlink():
                 previous, expected = _read_case_raw(target, identity, max_bytes=_MAX_CASE_BYTES)
-                if not _untouched_generated(previous):
+                from .knowledge import metadata
+                lifecycle = metadata(previous)
+                if lifecycle["status"] != "active" or lifecycle["pinned"]:
+                    status, reason = "protected", "knowledge_lifecycle_protected"
+                elif not _untouched_generated(previous):
                     status, reason = "protected", "authored_or_modified_case"
                 elif _source_identity(previous) != _source_identity(case):
                     status, reason = "protected", "source_identity_changed"
@@ -701,6 +728,7 @@ def _recall_evidence(evidence):
 
 def recall_cases(directory, *, query, project=None, limit=5):
     """Rank existing cases with literal words/CJK bigrams, never semantic inference."""
+    from .knowledge import metadata, revision as case_content_revision
     phrase, terms = _recall_terms(query)
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError("case_recall_limit_invalid")
@@ -731,6 +759,9 @@ def recall_cases(directory, *, query, project=None, limit=5):
                 warnings.append("generated_case_modified")
             if project is not None and case["project"] != project:
                 continue
+            lifecycle = metadata(case)
+            if lifecycle["status"] != "active":
+                continue
             fields = {key: _text_values(case.get(key)).casefold() for key in
                       ("title", "question", "tags", "now", "requirements", "evolution", "reuse",
                        "signals", "attempts", "stopping", "evidence")}
@@ -743,6 +774,7 @@ def recall_cases(directory, *, query, project=None, limit=5):
             generated = _untouched_generated(data)
             item = {key: _short(case[key]) for key in ("id", "title", "question", "project", "now", "reuse")}
             item.update(**_labels(case, warnings), origin=origin,
+                        case_revision=case_content_revision(case), lifecycle_status=lifecycle["status"], pinned=lifecycle["pinned"],
                         next_action=_short(_first(case["reuse"]["steps"]) or _first(case["now"]["remaining"]) or "unknown"),
                         stopping=_short(case.get("stopping", {"reason": "unknown"})),
                         signals=_short(case.get("signals", [])), attempts=_short(case.get("attempts", [])),
@@ -754,7 +786,8 @@ def recall_cases(directory, *, query, project=None, limit=5):
                                "matched_terms": matched, "unmatched_terms": [term for term in terms if term not in matched],
                                "fields": [key for key, value in fields.items() if any(term in value for term in matched)]},
                         display_bounded=True, expand={"operation": "cases show", "case_id": identity})
-            candidates.append(((-int(phrase_match), -len(primary_matches), -len(matched), int(generated), identity), item))
+            candidates.append(((-int(phrase_match), -len(primary_matches), -len(matched),
+                                -int(lifecycle["pinned"]), int(generated), identity), item))
         except (OSError, ValueError, TypeError, RecursionError) as error:
             errors.append(_error(identity, origin, error))
     candidates.sort(key=lambda pair: pair[0])

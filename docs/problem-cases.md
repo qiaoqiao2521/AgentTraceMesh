@@ -17,6 +17,10 @@ python3 -m history_core cases show triple-review-attribution --format markdown
 
 案例不需要刷新历史才能阅读。若需要重新核实消息，按该条证据自己的来源、存储、会话、消息序号及修订进入已有接口；index_revision 不能冒充 content_revision/context_revision。修订变化不阻止修改案例，但应记录依据需重新定位。
 
+## 生命周期与复用
+
+从工作台打开 [知识生命周期](knowledge-lifecycle.md) 页面，管理置顶、归档、替代与恢复。旧案例无需批量迁移；召回默认排除已归档或已替代案例。可选追踪将召回提供、审阅、实际采用和结果报告分开计数，保留已有案例及原始证据。
+
 ## 保存和人工二改
 
 每项案例是一份 JSON。默认目录在本机用户数据目录下的 `agenttracemesh/problem-cases`；Windows 使用本机应用数据目录。CLI `--directory` 和 Web 启动参数 `--case-dir` 可指定同一个目录。它保存人工标注，不是可随意清空的派生索引。
@@ -29,7 +33,7 @@ python3 -m history_core cases --directory /your/notes/problem-cases show your-ca
 python3 app.py --case-dir /your/notes/problem-cases
 ```
 
-先参考[现有真实案例](../history_core/case_examples/triple-review-attribution.json)编写 JSON；`id` 和 `title` 用于定位，其余内容允许暂缺。保存会覆盖调用者明确指定的同 ID 本地案例，不需要内容哈希、前序完成状态或模型审批。直接编辑 JSON 后重新读取即可；内置示例可用同 ID 本地文件覆盖。
+先参考[现有真实案例](../history_core/case_examples/triple-review-attribution.json)编写 JSON；`id` 和 `title` 用于定位，其余内容允许暂缺。显式保存可更新同 ID 的活跃案例，保留系统维护的生命周期和复用记录；归档或已替代案例需先恢复后才能改写正文。保存前检查文件修订以防已观察到的并发变更；直接编辑 JSON 仍可读取，但应保留系统元数据。内置示例可用同 ID 本地文件覆盖。
 
 Web 工作台的“问题案例”与 CLI 使用同一读取结果。查询、刷新、复制和 Markdown 下载不依赖已选历史片段。页面显示本地可编辑路径；不把它放进面向公众号的成果素材表单。`/?view=cases&q=分页&case=triple-review-attribution` 可直接打开。
 

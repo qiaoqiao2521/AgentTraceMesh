@@ -151,6 +151,12 @@ def _candidates(items, origin, context=None):
             if isinstance(value, str) and value.strip() and len(value) <= 1024:
                 candidate[key] = redact_text(value)
         if origin == "case":
+            revision = item.get("case_revision")
+            case_origin = item.get("case_origin", item.get("origin"))
+            if isinstance(revision, str) and _HASH.fullmatch(revision):
+                candidate["case_revision"] = revision
+            if case_origin in ("local", "example"):
+                candidate["case_origin"] = case_origin
             try:
                 candidate["expand"] = {"operation": "cases show", "case_id": _case_id(candidate.get("id"))}
             except ValueError:

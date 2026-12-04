@@ -455,6 +455,9 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/history":
             self.path = "/index.html"
             return super().do_GET()
+        if parsed.path == "/knowledge":
+            self.path = "/knowledge.html"
+            return super().do_GET()
         if parsed.path == "/assets":
             self.path = "/assets.html"
             return super().do_GET()
@@ -585,6 +588,12 @@ class Handler(SimpleHTTPRequestHandler):
         params = parse_qs(parsed.query, keep_blank_values=True)
         value = lambda key, default=None: params.get(key, [default])[0]
         endpoint = parsed.path.rsplit('/', 1)[-1]
+        if endpoint == 'knowledge':
+            from history_core.knowledge import catalog
+            try:
+                return self.send_json(catalog(getattr(self, '_case_dir', None), project=value('project') or None))
+            except (ValueError, OSError, TypeError, RecursionError) as exc:
+                return self.send_json({'error': reuse.error_code(exc)}, status=400)
         if endpoint in ('cases', 'case'):
             from history_core.problem_cases import list_cases, get_case
             try:
@@ -727,6 +736,16 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(data,dict): return self.send_json({'error':'invalid_request'},status=400)
         endpoint=parsed.path.rsplit('/',1)[-1]
         try:
+            if endpoint == 'knowledge-lifecycle':
+                if not self._loopback_request() or not self._same_origin_json():
+                    return self.send_json({'error': 'case_local_request_required'}, status=403)
+                from history_core.knowledge import change_lifecycle, _digest
+                try:
+                    return self.send_json(change_lifecycle(getattr(self, '_case_dir', None),
+                        data.get('case_id'), data.get('action'), reason=data.get('reason'),
+                        successor=data.get('successor'), expected_revision=_digest(data.get('expected_revision'))))
+                except (TypeError, RecursionError):
+                    return self.send_json({'error': 'knowledge_request_invalid'}, status=400)
             if endpoint == 'case-save':
                 if not self._loopback_request() or not self._same_origin_json():
                     return self.send_json({'error': 'case_local_request_required'}, status=403)

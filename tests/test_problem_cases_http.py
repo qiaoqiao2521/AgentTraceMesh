@@ -92,6 +92,27 @@ class ProblemCasesHttpTests(unittest.TestCase):
         self.assertTrue(page['errors'])
         self.assertIn('follow-evidence', [item['id'] for item in page['items']])
 
+    def test_knowledge_lifecycle_http_scope_and_revision(self):
+        status, empty = self.request('knowledge')
+        self.assertEqual(status, 200)
+        self.assertEqual(empty['counts']['offered'], 0)
+        self.assertFalse(self.directory.exists())
+        self.request('case-save', self.note)
+        status, page = self.request('knowledge')
+        self.assertEqual(status, 200)
+        item = page['items'][0]
+        change = {'case_id': item['id'], 'action': 'archive', 'reason': 'superseded context',
+                  'expected_revision': item['file_revision']}
+        status, _ = self.request('knowledge-lifecycle', change, headers={'Origin': 'https://attacker.invalid'})
+        self.assertEqual(status, 403)
+        status, archived = self.request('knowledge-lifecycle', change)
+        self.assertEqual(status, 200)
+        self.assertEqual(archived['status'], 'archived')
+        status, _ = self.request('knowledge-lifecycle', change)
+        self.assertEqual(status, 409)
+        status, page = self.request('knowledge')
+        self.assertEqual(page['statuses']['archived'], 1)
+
     def test_write_origin_host_and_content_type_are_protected(self):
         for headers in ({'Origin': 'https://attacker.invalid'},
                         {'Host': 'attacker.invalid'}, {'Content-Type': 'text/plain'},

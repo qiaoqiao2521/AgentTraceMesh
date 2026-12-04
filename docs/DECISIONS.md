@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-05 — Preserve case identities and measure explicitly tracked reuse
+
+Borrow the lifecycle idea, not Orbital's GPL implementation: keep stable IDs and logical archives in existing case JSON; protect authored/pinned records and never infer obsolescence from age. Count task/case/content-revision opportunities and separately report review, application and validation with caller references. Default history recall remains read-only, no new database or mandatory model. Ratios describe tracked samples, not causal Token savings or independent acceptance. See [contract](knowledge-lifecycle.md).
+
 ## 2026-11-26 — Move memory ownership from CM to TraceMesh plugins
 
 Decision: move the existing DSH companion-memory plugin, its tests and original

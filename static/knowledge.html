@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识生命周期 · AgentTraceMesh</title>
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/assets.css">
+<link rel="stylesheet" href="/knowledge.css">
+</head>
+<body>
+<main class="studio-app assets-app">
+<header class="studio-topbar">
+<div><h1>知识生命周期</h1><p class="muted">维护可复用的问题案例，观察真实采用路径。</p></div>
+<nav class="topbar-links" aria-label="工作台导航"><a href="/workspace" class="ghost-link">工作台</a><a href="/assets" class="ghost-link">项目资产</a><a href="/?view=cases" class="ghost-link">问题案例</a></nav>
+</header>
+<p class="muted asset-note">仅统计显式追踪的本地案例修订及任务；采用、验证均为调用方带引用的报告，不是独立验收或 Token 节省证明。</p>
+<div class="asset-toolbar">
+<label>项目范围<input id="knowledgeProject" type="text" placeholder="精确项目路径；空为全部"></label>
+<button id="knowledgeReload" type="button" class="btn-secondary">刷新</button>
+</div>
+<p id="knowledgeStatus" class="muted" role="status" aria-live="polite">正在读取本地案例…</p>
+<div id="knowledgeContent" hidden>
+<section id="knowledgeStats" class="cockpit-strip" aria-label="知识统计"></section>
+<section class="asset-panel">
+<h2>知识复用漏斗</h2>
+<div id="knowledgeFunnel"></div>
+<p id="knowledgeRates" class="muted"></p>
+<p class="muted">无分母显示未知。未报告验证不是失败；重复读取同一任务的同一案例修订只计一次。</p>
+</section>
+<section class="asset-panel">
+<div class="asset-toolbar">
+<label>筛选案例<input id="knowledgeFilter" type="search" placeholder="标题 / 项目 / ID"></label>
+<label>状态<select id="knowledgeFilterState"><option value="">全部</option><option value="active">活跃</option><option value="archived">归档</option><option value="superseded">已替代</option><option value="pinned">置顶</option></select></label>
+</div>
+<div class="asset-columns">
+<div><p id="knowledgeListStatus" class="muted"></p><div id="knowledgeList"></div></div>
+<aside class="asset-panel asset-detail" aria-label="案例生命周期详情">
+<div id="knowledgeDetail"><p class="muted">选择案例查看维护记录和复用证据。</p></div>
+<form id="knowledgeActionForm" hidden>
+<label>操作<select id="knowledgeAction"></select></label>
+<label>理由<input id="knowledgeReason" type="text" maxlength="300" required></label>
+<label id="knowledgeSuccessorLabel" hidden>替代案例 ID<input id="knowledgeSuccessor" type="text" maxlength="128"></label>
+<button type="submit" class="btn-secondary" id="knowledgeSubmit">确认生命周期变更</button>
+<p id="knowledgeActionStatus" class="muted" role="status"></p>
+</form>
+</aside>
+</div>
+</section>
+</div>
+</main>
+<script type="module" src="/knowledge.js"></script>
+</body></html>
