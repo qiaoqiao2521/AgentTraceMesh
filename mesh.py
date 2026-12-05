@@ -12,6 +12,7 @@ import tempfile
 from urllib.parse import urlencode, urlsplit
 
 from specmesh.scripts import build_architecture as explorer
+import mesh_analysis
 
 SCHEMA = "mesh.project-view.v1"
 HISTORY_BASE = "http://127.0.0.1:8787"
@@ -129,7 +130,7 @@ def render(view):
         + _escape(view["project"]["title"]) + '</h1><p>修订：<code>'
         + _escape(source["revision"] or "未版本化") + '</code> · 工作区变更：'
         + _escape(source["dirty"]) + '</p><nav><a href="architecture/index.html">交互架构图 / 演化 / 检查</a>'
-        '<a href="mesh.json">机器可读快照</a><a rel="noreferrer" href="' + _escape(assets)
+        '<a href="flows.html">业务流程与数据形态</a><a href="mesh.json">机器可读快照</a><a rel="noreferrer" href="' + _escape(assets)
         + '">历史资产 / 会话原文（本机工作台）</a>'
         '<a href="' + HISTORY_BASE + '/knowledge">问题案例生命周期</a></nav>'
         '<p class="muted">当前源码、历史足迹、实际验收分别保留权威。文件匹配仅为历史线索；不证明写入成功、设计动机或当前验收。报告包含本地项目路径及历史定位，请勿公开。</p></header>'
@@ -155,7 +156,7 @@ def render(view):
 
 
 def build(root, output, *, with_history=False, history_data_dir=None, focus=None,
-          base_ref=None, results_path=None, no_model=False, budget=None):
+          base_ref=None, results_path=None, no_model=False, budget=None, typescript=None):
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise ValueError("root must be a directory")
@@ -171,6 +172,8 @@ def build(root, output, *, with_history=False, history_data_dir=None, focus=None
         base_ref=base_ref, results_path=results_path, budget=budget, run_checks=False)
     history = read_history(root, history_data_dir) if with_history else None
     view = join_view(root, architecture, history, history_requested=with_history)
+    view["analysis"] = mesh_analysis.analyze(root, view["current_files"], architecture, focus=focus, typescript=typescript)
+    view["checks"] = [{"id": c["id"], "status": c["status"], "reason": c.get("reason")} for c in architecture["checks"]]
     # Build in a private sibling directory. Never modify the target source or
     # execute its declared commands. Never merge old reports with new data.
     with tempfile.TemporaryDirectory(prefix=".mesh-report-", dir=output.parent) as temp:
@@ -180,6 +183,7 @@ def build(root, output, *, with_history=False, history_data_dir=None, focus=None
         (stage / "mesh.json").write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n",
                                         encoding="utf-8")
         (stage / "index.html").write_text(render(view), encoding="utf-8")
+        (stage / "flows.html").write_text(mesh_analysis.render(view), encoding="utf-8")
         if output.exists() or output.is_symlink():
             raise ValueError("output appeared while building")
         os.rename(stage, output)
@@ -198,6 +202,7 @@ def main(argv=None):
     parser.add_argument("--results", type=Path, help="replay existing revision-bound check results")
     parser.add_argument("--no-model", action="store_true")
     parser.add_argument("--budget", type=int)
+    parser.add_argument("--typescript", type=Path, help="optional trusted installed TypeScript lib/typescript.js")
     args = parser.parse_args(argv)
     if args.history_data_dir and not args.with_history:
         parser.error("--history-data-dir requires --with-history")
@@ -205,7 +210,7 @@ def main(argv=None):
         view = build(args.root, args.output, with_history=args.with_history,
                      history_data_dir=args.history_data_dir, focus=args.focus,
                      base_ref=args.base_ref, results_path=args.results,
-                     no_model=args.no_model, budget=args.budget)
+                     no_model=args.no_model, budget=args.budget, typescript=args.typescript)
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(2, f"Mesh report failed: {error}\n")
     print(json.dumps({"schema": SCHEMA, "output": str(args.output.resolve()),

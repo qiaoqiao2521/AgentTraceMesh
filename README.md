@@ -10,7 +10,7 @@ python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh
 python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh-history --with-history
 ```
 
-打开生成的 `index.html`，浏览当前架构、修订、检查与文件历史证据。完整 SpecMesh 规范及工具在 [`specmesh/`](specmesh/)。无历史的仓库仍可生成结构报告；历史与当前验收严格分离。
+打开生成的 `index.html`，浏览当前架构、修订、检查与文件历史证据；`flows.html` 提供 Python/JS/TS 静态调用、输入/赋值/返回形态与跨语言 HTTP 路径候选。TypeScript AST 使用显式安装的可信解析器（可选；未安装时清楚显示缺口）。完整 SpecMesh 规范及工具在 [`specmesh/`](specmesh/)。无历史的仓库仍可生成结构报告；历史与当前验收严格分离。
 
 **让 Agent 找回做过的事，而不是重新解释一遍。**
 
@@ -181,3 +181,5 @@ python3 -m history_core context --request demo/context-gap-request.json
 
 [MIT License](LICENSE)
 
+
+人工审阅回写：[`mesh_review.py`](mesh_review.py) 可生成源码绑定的文档 diff 或现有格式案例草案，显式确认后写入，支持复用已有验证结果；详见 [合仓契约](docs/mesh-integration.md)。

@@ -150,3 +150,6 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 ## 2026-12-05 合仓方向（最新用户授权）
 
 用户要求直接合并 SpecMesh 与 AgentTraceMesh，形成面向人的仓库理解及可验证的项目连续性闭环。保留本仓作为共同源码与工作台；旧 SpecMesh 独立发布、历史证据、原安装及数据路径不改。新工作由 [合仓契约](docs/mesh-integration.md) 约束，历史与当前事实的权威边界继续保留。原独立发展叙述作为历史决策，不再限制同仓源码开发。本次候选尚需 CI 与用户真实场景验收。
+
+
+2026-12-05 后续：统一入口扩展静态流程证据（Python AST、可选 TypeScript AST）与显式人工审阅回写。业务说明和调用候选不得提升为运行时事实；候选回写必须绑定当前源快照与明确证据，复用现有案例存储，不建立另一记忆系统。详见 [合仓契约](docs/mesh-integration.md)。

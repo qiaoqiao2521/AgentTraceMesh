@@ -1,5 +1,6 @@
 """Cross-component contract; synthetic source/history only."""
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -73,3 +74,22 @@ class MeshProjectTests(unittest.TestCase):
             for output in (root / "report", root, Path(tmp)):
                 with self.assertRaises(ValueError):
                     mesh.build(root, output, no_model=True)
+
+    def test_history_join_from_actual_read_only_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"source"
+            self.fixture(root)
+            db=Path(tmp)/"fixture.sqlite"
+            footprint={"local":[{"path":"app.py","source":"tool","confidence":"high","edit_count":1}]}
+            with sqlite3.connect(db) as conn:
+                conn.execute("CREATE TABLE sessions(id TEXT,title TEXT,cwd TEXT,start_ts_ms INT,end_ts_ms INT,tokens_total INT,files_touched_json TEXT)")
+                conn.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)",
+                             ("abc","fixture",str(root),1,2,100,json.dumps(footprint)))
+            before=db.read_bytes()
+            store={"kind":"indexed","source":"codex","slot":"","store_key":"fixture","label":"Fixture",
+                   "db_path":str(db),"origin_path":str(db),"is_archive":False}
+            with patch("history_core.project_assets.discover_omni_stores",return_value=[store]):
+                view=mesh.build(root,Path(tmp)/"view",with_history=True,no_model=True)
+            self.assertEqual(view["history"]["matched_paths"],1)
+            self.assertEqual(view["current_files"][0]["historical"]["ref_count"],1)
+            self.assertEqual(db.read_bytes(),before)

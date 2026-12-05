@@ -20,6 +20,7 @@
 <div id="assetContent" hidden>
 <section class="cockpit-strip" id="assetStats" aria-label="资产统计"></section>
 <p class="muted asset-note">仅统计可读索引的历史录制；工具记录不等于成功写入，历史文件不等于当前项目事实。Token 未记录时显示未知。</p>
+<section class="asset-panel"><h2>当前源码与历史：项目理解</h2><p>资产页只展示历史记录。若需当前源码结构、静态处理链、检查与历史证据关联，在本机统一仓库生成独立报告：</p><p><code>python3 -B mesh.py --root /absolute/project --output /tmp/mesh-report --with-history</code></p><p class="muted">替换为实际项目路径与尚不存在的输出目录，再打开 index.html。Web 不代替你扫描任意磁盘路径。</p></section>
 <section class="asset-panel"><h2>Agent 贡献</h2><div id="assetAgents"></div></section>
 <section class="asset-panel">
 <div class="asset-toolbar">
