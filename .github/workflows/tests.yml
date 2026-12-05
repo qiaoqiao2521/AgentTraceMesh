@@ -57,3 +57,28 @@ jobs:
         run: |
           npm run check
           npm test
+
+  specmesh-source:
+    name: Imported SpecMesh standalone regression
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test imported source with its own repository root
+        run: |
+          target="$RUNNER_TEMP/specmesh-source"
+          mkdir "$target"
+          git archive HEAD:specmesh | tar -x -C "$target"
+          cd "$target"
+          git init -q
+          git add -A
+          git -c user.name=CI -c user.email=ci@example.invalid commit -qm "isolated source fixture"
+          python -m unittest discover -s tests

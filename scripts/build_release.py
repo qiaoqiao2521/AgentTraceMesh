@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def build(output, revision='HEAD'):
     commit = subprocess.check_output(['git','rev-parse',revision],cwd=ROOT,text=True).strip()
     allowed = ['app.py','VERSION','README.md','LICENSE','AGENTS.md','PROJECT.md','DESIGN.md',
-               'audit','history_core','static','demo','scripts','tests','docs']
+               'audit','history_core','static','demo','scripts','tests','docs','mesh.py','specmesh']
     raw = subprocess.check_output(['git','archive','--format=zip',commit,'--',*allowed],cwd=ROOT)
     output = Path(output); output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(io.BytesIO(raw)) as original, zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as target:

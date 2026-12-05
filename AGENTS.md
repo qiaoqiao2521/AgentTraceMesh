@@ -1,6 +1,6 @@
 # Project Instructions
 
-This repository follows [SpecMesh v1.1](https://github.com/qiaoqiao2521/specmesh).
+This repository follows the [bundled SpecMesh v1.1](specmesh/SPEC.md). The two projects now share a source repository; see [integration contract](docs/mesh-integration.md). Keep source, historical evidence, and acceptance authority distinct.
 
 ## Start Here
 

@@ -145,3 +145,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 ## Approved next direction
 
 已交付 v1.2.0 的证据以 [bounded-delivery](plans/bounded-delivery/task_plan.md) 为准，5/5 complete。history-reuse-product 工程已完成，U1/M3 已由用户取消。后续优先无头检索、日活动证据、原需求与后续纠正的验收交接；依照实际 Agent 使用障碍安排改动。发布仍核验源码、产物、安装与回滚，不因取消试用自动升级版本或发布稳定版。既有主工作区和直接 push 约定保留，不强制另建 worktree/PR。
+
+
+## 2026-12-05 合仓方向（最新用户授权）
+
+用户要求直接合并 SpecMesh 与 AgentTraceMesh，形成面向人的仓库理解及可验证的项目连续性闭环。保留本仓作为共同源码与工作台；旧 SpecMesh 独立发布、历史证据、原安装及数据路径不改。新工作由 [合仓契约](docs/mesh-integration.md) 约束，历史与当前事实的权威边界继续保留。原独立发展叙述作为历史决策，不再限制同仓源码开发。本次候选尚需 CI 与用户真实场景验收。

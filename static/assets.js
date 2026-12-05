@@ -31,7 +31,9 @@ async function loadProjects(){
   const data=await api();if(request!==state.request)return;
   const picker=$('assetProject'), empty=el('option','选择项目');empty.value='';picker.replaceChildren(empty);
   for(const p of data.projects){const o=el('option',p.name+' · '+p.path);o.value=p.id;picker.append(o);}
-  picker.value=data.projects.some(p=>p.id===previous)?previous:(data.projects[0]?.id||'');
+  const requested=new URLSearchParams(location.search).get('project_id');
+  if(!previous&&requested){picker.value=data.projects.some(p=>p.id===requested)?requested:'';if(!picker.value){$('assetStatus').textContent='指定项目的历史索引不可用 · '+coverage(data.coverage);return;}}
+  else picker.value=data.projects.some(p=>p.id===previous)?previous:(data.projects[0]?.id||'');
   $('assetStatus').textContent=coverage(data.coverage);
   if(picker.value)await loadProject();else $('assetStatus').textContent+=' · 暂无已绑定项目';
  }catch(e){if(request===state.request)$('assetStatus').textContent='读取失败：'+e.message;}

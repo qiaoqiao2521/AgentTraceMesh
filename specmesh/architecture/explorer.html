@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Architecture Explorer · SpecMesh</title>
+  <style>
+    :root{--paper:#f6f5f0;--surface:#fffefa;--ink:#22352e;--muted:#718078;--line:#e1e5dc;--green:#1e6b52;--green-soft:#e8f1e8;--orange:#a46b28;--orange-soft:#faf0dc;--red:#a84643;--red-soft:#f9eae6;--purple:#796683;--purple-soft:#f0eaf3;--shadow:0 3px 15px #263d2b04;--radius:17px}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}button{color:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #80b99a;outline-offset:3px}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}h1,h2,h3,h4,p{margin:0}button svg{pointer-events:none}button{border:0}svg{display:block}code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}code{font-size:12px;overflow-wrap:anywhere}[hidden]{display:none!important}
+    .shell{max-width:1536px;margin:0 auto;padding:0 38px 34px}.topbar{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px}.brand-mark{width:29px;height:29px;display:grid;grid-template-columns:1fr 1fr;gap:4px;transform:rotate(-3deg)}.brand-mark i{background:var(--green);border-radius:3px}.brand-mark i:nth-child(2){opacity:.45}.brand-mark i:nth-child(3){opacity:.72}.brand-name{font-weight:750;font-size:19px;letter-spacing:-.5px}.brand-divider{height:21px;width:1px;background:#d4dbd1;margin:0 6px}.brand-subtitle{font-size:12px;color:var(--muted);letter-spacing:.05em}.top-actions{display:flex;gap:10px;align-items:center}.quiet-button,.outline-button{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:36px;padding:7px 12px;border-radius:8px;background:transparent;font-size:12px;font-weight:600;white-space:nowrap}.quiet-button:hover{background:#e9ede5;text-decoration:none}.outline-button{border:1px solid #d6ded2;background:var(--surface)}.outline-button:hover{background:#eff4eb;text-decoration:none}.arrow{font-size:16px;line-height:1}
+    .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;padding:34px 0 27px}.eyebrow{color:var(--green);font-size:10px;font-weight:750;letter-spacing:.19em;text-transform:uppercase;margin-bottom:10px}.hero h1{font-size:clamp(27px,3.1vw,41px);font-weight:680;line-height:1.15;letter-spacing:-1px}.hero p{color:var(--muted);margin-top:13px;max-width:700px;font-size:13px}.hero-metrics{display:flex;align-items:center;gap:25px;flex-shrink:0;padding-bottom:2px}.metric{min-width:54px}.metric-value{display:block;font-size:28px;font-weight:560;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-1px}.metric-label{font-size:11px;color:var(--muted);white-space:nowrap}.metric.attention .metric-value{color:var(--orange)}.metric-separator{height:34px;width:1px;background:var(--line)}
+    .metadata{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-bottom:23px;font-size:11px;color:var(--muted)}.meta-chip{display:inline-flex;align-items:center;gap:6px;background:#edf0e8;padding:3px 8px;border-radius:5px;max-width:100%;overflow-wrap:anywhere}.revision-dot{width:6px;height:6px;background:var(--green);border-radius:50%}.dirty-chip{color:var(--orange);background:var(--orange-soft)}.metadata .spacer{flex:1}.offline-badge{display:flex;align-items:center;gap:5px;font-size:10px}.offline-badge:before{content:"";width:5px;height:5px;background:#97ab95;border-radius:50%}
+    .navline{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:19px}.tabs{display:flex;gap:5px;padding:4px;background:#eaece4;border-radius:10px}.tab{background:transparent;border-radius:7px;padding:9px 18px;color:#6c7a70;font-size:12px;min-height:38px;display:flex;align-items:center;gap:8px;font-weight:600}.tab:hover{color:var(--ink)}.tab[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 5px #273e2310}.tab svg{width:15px;height:15px}.nav-note{font-size:11px;color:var(--muted)}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 319px;gap:20px;align-items:start}.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}.panel-heading{display:flex;justify-content:space-between;align-items:start;gap:15px;padding:22px 23px 17px}.panel-title{font-size:15px;font-weight:650;letter-spacing:-.1px}.panel-description{font-size:11px;color:var(--muted);margin-top:4px}.counter-chip{padding:3px 8px;background:#eef1e9;border-radius:5px;font-size:10px;white-space:nowrap;color:#617064;margin-top:2px}.filters{display:flex;gap:10px;padding:0 23px 18px}.search{position:relative;flex:1;min-width:0}.search svg{position:absolute;top:12px;left:12px;color:#829184;width:15px;height:15px}.search input{width:100%;height:39px;border:1px solid var(--line);background:#fafbf6;border-radius:8px;padding:8px 35px;font-size:12px;color:var(--ink)}input::placeholder,textarea::placeholder{color:#8e9a90}.search-key{position:absolute;right:11px;top:9px;line-height:19px;width:19px;text-align:center;border:1px solid #dde3d8;border-radius:4px;font-size:10px;color:#8d998e}.status-filter{height:39px;border:1px solid var(--line);border-radius:8px;padding:7px 28px 7px 10px;background:#fafbf6;color:#5d6e60;max-width:148px;font-size:11px}.search-result{padding:0 23px 11px;color:var(--muted);font-size:11px}
+    .canvas-viewport{overflow:auto;border-top:1px solid #e9ece3;overscroll-behavior-x:contain}.graph-board{position:relative;min-height:510px;background-image:radial-gradient(#d5ddd1 0.65px,transparent 0.65px);background-size:18px 18px;background-position:8px 8px;padding:20px 24px 31px}.flow-layers{position:relative;display:grid;gap:46px;z-index:1;align-items:start}.layer-heading{padding:4px 0 19px;font-size:10px;font-weight:700;letter-spacing:.08em;color:#7d8d7c;display:flex;align-items:center;gap:7px}.layer-number{font-size:9px;font-weight:500;color:#a0ac9a;min-width:15px}.layer-stack{display:flex;flex-direction:column;gap:19px}.module-node{position:relative;display:block;text-align:left;width:100%;background:var(--surface);border:1px solid #d7dfd2;border-radius:11px;padding:14px 15px 12px;min-height:147px;box-shadow:0 2px 5px #183e2310;transition:opacity .16s,border-color .16s,background .16s,box-shadow .16s}.module-node:hover{border-color:#83a990;box-shadow:0 4px 13px #244b2e12}.module-node.selected{border-color:var(--green);background:#f0f6ed;box-shadow:0 0 0 1px var(--green)}.module-node.is-muted{opacity:.28}.module-node.is-related{border-color:#92b49a}.node-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.node-number{font-size:10px;letter-spacing:.04em;color:#98a18f}.node-arrow{color:#9aab94;font-size:13px}.node-title{font-size:14px;line-height:1.45;font-weight:650;overflow-wrap:anywhere}.node-summary{font-size:10.5px;line-height:1.65;color:#748270;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}.node-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #e5eadd;margin-top:12px;padding-top:9px}.node-files{font-size:9px;color:#8a9783;white-space:nowrap}.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:600;line-height:1.6;white-space:nowrap}.badge:before{content:"";width:4px;height:4px;background:currentColor;border-radius:50%;flex-shrink:0}.badge.pass{background:var(--green-soft);color:var(--green)}.badge.fail{background:var(--red-soft);color:var(--red)}.badge.unknown{background:#eef0e9;color:#7a8271}.badge.stale{background:var(--orange-soft);color:var(--orange)}.badge.blocked{background:var(--purple-soft);color:var(--purple)}.connections{position:absolute;top:0;left:0;overflow:visible;pointer-events:none;z-index:0}.connection{fill:none;stroke:#bdccbb;stroke-width:1.3;transition:stroke .15s,opacity .15s}.connection.active{stroke:#58906c;stroke-width:1.8}.connection.derived{stroke-dasharray:5 4}.connection.inactive{stroke:#bba278;stroke-dasharray:2 4;opacity:.65}.connection.dimmed{opacity:.25}.graph-footer{border-top:1px solid var(--line);padding:13px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;color:#87927d}.legend{display:flex;gap:14px;flex-wrap:wrap}.legend-item{display:inline-flex;align-items:center;gap:5px}.legend-line{width:16px;height:0;border-top:1.4px solid #7fa17b}.legend-line.derived{border-top-style:dashed}.legend-line.inactive{border-top:2px dotted #bba278}.canvas-hint{white-space:nowrap;font-size:9px}.graph-empty{padding:40px 18px;text-align:center;color:var(--muted)}
+    .module-list{padding:0 23px 19px}.module-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 3px;border-top:1px solid #edf0e7;background:none}.module-row:hover,.module-row.selected{background:#f3f6ee}.module-row.selected{box-shadow:inset 3px 0 var(--green);padding-left:10px}.module-row-number{font-size:10px;color:#98a48e;min-width:22px}.module-row-copy{flex:1;min-width:0}.module-row h3{font-size:13px;font-weight:650}.module-row p{font-size:11px;color:#7c8874;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:3px}.row-layer{font-size:10px;color:#8a9782;min-width:75px}.row-file-count{font-size:10px;color:#8a9782;white-space:nowrap;min-width:46px;text-align:right}.empty-state{padding:43px 24px;text-align:center;color:var(--muted)}.empty-state h3{font-size:14px;color:#526750;margin-bottom:7px}.empty-state p{font-size:12px}
+    .details-panel{position:sticky;top:20px}.details-header{padding:20px 21px 18px;border-bottom:1px solid var(--line)}.details-eyebrow{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#7d8a75;font-size:9px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:13px}.details-header h2{font-size:21px;font-weight:650;line-height:1.35;letter-spacing:-.4px;overflow-wrap:anywhere}.details-summary{font-size:12px;color:#76836d;margin-top:9px;line-height:1.8}.detail-id{font-size:9px;color:#93a086;margin-top:10px;overflow-wrap:anywhere}.details-section{padding:17px 21px;border-bottom:1px solid #edf0e7}.details-section:last-child{border-bottom:0}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.section-heading h3{font-size:11px;font-weight:650;color:#5a7053}.section-heading span{font-size:9px;color:#9aa58e}.file-link{display:flex;align-items:start;gap:7px;padding:6px 0;min-height:30px;font-size:11px}.file-link a{min-width:0;word-break:break-word;line-height:1.55}.file-link .file-icon{color:#9aa68f;flex:0 0 13px;margin-top:2px}.file-link .missing-label{margin-left:auto;font-size:9px;color:var(--red);white-space:nowrap}.small-note{color:#8a967c;font-size:10px;line-height:1.8}.details-note{margin-top:9px;font-size:10px;color:var(--orange);line-height:1.7}.more-button{background:transparent;color:var(--green);font-size:10px;padding:5px 0}.check-item{padding:11px 0;border-top:1px solid #eff1e9}.check-item:first-child{padding-top:0;border-top:0}.check-row{display:flex;justify-content:space-between;align-items:start;gap:8px}.check-name{font-size:11px;line-height:1.6;min-width:0;overflow-wrap:anywhere}.check-meta{font-size:9px;color:#939e87;margin-top:5px;line-height:1.8}.check-reason{font-size:10px;color:#8a967c;margin-top:5px;line-height:1.65;overflow-wrap:anywhere}.check-disclosure{margin-top:7px}.check-disclosure summary{font-size:9px;color:#7e9273;cursor:pointer}.check-disclosure pre{font-size:9px;line-height:1.7;white-space:pre-wrap;word-break:break-word;background:#f1f4ec;border-radius:6px;padding:9px;margin:7px 0 0;max-height:180px;overflow:auto}.relation-group+.relation-group{margin-top:12px}.relation-heading{font-size:9px;color:#93a185;margin-bottom:4px}.relation-button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:transparent;border:0;padding:6px 0}.relation-button strong{font-size:11px;font-weight:500}.relation-button span{font-size:9px;color:#8f9d81}.relation-button:hover strong{color:var(--green)}.relation-disabled{color:#a58b63}.full-button{width:100%;min-height:37px;padding:8px 10px;border:1px solid #ccdac4;background:#edf4e7;border-radius:7px;color:#42623a;font-size:11px;font-weight:600}.full-button:hover{background:#e5efde}.area-note{font-size:10px;line-height:1.8;color:#87967a;overflow-wrap:anywhere}.reasons{margin:10px 0 0;padding:0;list-style:none;font-size:10px;color:var(--orange);line-height:1.8}.reasons li+li{margin-top:4px}.detail-placeholder{padding:54px 28px;text-align:center}.detail-placeholder h3{font-size:15px;font-weight:600;margin-top:15px}.detail-placeholder p{color:var(--muted);font-size:11px;margin-top:8px}.placeholder-mark{width:40px;height:40px;margin:auto;border:1px solid #ccd9c6;border-radius:11px;display:grid;place-items:center;background:#eff4e9;color:#6d8b5f}
+    .impact-body{padding:0 23px 24px}.impact-switch{display:inline-flex;gap:4px;border:1px solid var(--line);border-radius:8px;padding:3px;margin-bottom:15px;background:#f4f6ef}.impact-switch button{font-size:11px;border-radius:5px;padding:6px 12px;background:transparent;color:#7f8e73}.impact-switch button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #263e1510}.impact-source{background:#f7f8f2;border:1px solid #e5eadc;border-radius:9px;padding:13px 15px;margin-bottom:17px}.impact-source-title{font-size:11px;font-weight:600;color:#67805b;margin-bottom:8px}.changed-files{list-style:none;padding:0;margin:0;display:grid;gap:5px;max-height:160px;overflow:auto}.changed-files li{font:10px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;color:#7f8f71;overflow-wrap:anywhere}.path-label{font-size:11px;color:#6b7f5c;display:block;margin-bottom:7px}.path-input{resize:vertical;min-height:95px;max-height:260px;width:100%;padding:11px 12px;outline-offset:2px;background:white;border:1px solid #dce4d1;border-radius:6px;font:11px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ink)}.impact-explanation{font-size:10px;line-height:1.8;color:#8b997f;margin-top:8px}.impact-summary{display:flex;gap:18px;margin:15px 0 18px;align-items:baseline;flex-wrap:wrap}.impact-summary strong{font-size:23px;line-height:1;color:#467149;font-weight:550;margin-right:5px}.impact-summary span{font-size:11px;color:#839174}.impact-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.impact-column h3{font-size:12px;font-weight:600;margin-bottom:12px}.impact-module{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 11px;border:1px solid #dfe8d8;background:#f7faf3;border-radius:8px;width:100%;text-align:left;margin-bottom:8px}.impact-module.direct{background:#eaf3e3;border-color:#cbdcbe}.impact-module strong{font-size:11px;font-weight:600}.impact-module small{display:block;color:#91a280;font-size:9px;margin-top:3px}.impact-module:hover{border-color:#8cab7b}.impact-module .arrow{color:#8ca17c;font-size:13px}.impact-check{padding:9px 0;border-bottom:1px solid #e9eedf;display:flex;justify-content:space-between;gap:10px;font-size:11px}.unmapped{margin-top:17px;border-top:1px solid #e5eadd;padding-top:12px;font-size:11px;color:var(--orange)}.unmapped summary{cursor:pointer}.unmapped ul{font-size:10px;line-height:1.8;padding-left:18px;overflow-wrap:anywhere}.impact-empty{padding:32px 10px;text-align:center;font-size:12px;color:#8a997d}
+    .footer{display:flex;justify-content:space-between;gap:16px;margin-top:19px;font-size:10px;color:#929c87}.footer span:last-child{text-align:right}.toast{position:fixed;bottom:23px;left:50%;transform:translateX(-50%);padding:11px 19px;background:#254e34;color:white;border-radius:9px;box-shadow:0 8px 30px #263c2525;font-size:12px;z-index:10;max-width:90vw}.share-fallback{max-width:680px;margin:12px 0;padding:12px 14px;background:#edf3e8;border:1px solid #cbdac2;border-radius:8px;font-size:11px;color:#5f7553}.share-fallback input{display:block;width:100%;margin-top:7px;padding:8px;border:1px solid #d2dfc8;border-radius:5px;background:white;color:#50684b;font-size:11px}.boot-state{max-width:650px;margin:100px auto;padding:38px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}.boot-state h1{font-size:25px;margin-bottom:15px}.boot-state p{color:var(--muted);margin:12px 0}.boot-state pre{padding:15px;background:#eef2e8;border-radius:8px;white-space:pre-wrap;word-break:break-word;font-size:12px}.noscript{padding:20px;text-align:center;color:var(--red)}
+    @media(min-width:1500px){.workspace{grid-template-columns:minmax(0,1fr) 340px}.details-section,.details-header{padding-left:24px;padding-right:24px}.graph-board{min-height:560px}}
+    @media(max-width:1100px){.shell{padding:0 25px 25px}.workspace{grid-template-columns:minmax(0,1fr) 285px;gap:14px}.details-section,.details-header{padding-left:17px;padding-right:17px}.hero-metrics{gap:16px}.nav-note{display:none}.panel-heading{padding:20px 19px 16px}.filters,.impact-body{padding-left:19px;padding-right:19px}.module-list{padding-left:19px;padding-right:19px}.row-layer{display:none}.graph-board{padding-left:20px;padding-right:20px}.flow-layers{gap:34px}}
+    @media(max-width:850px){.workspace{grid-template-columns:minmax(0,1fr)}.details-panel{position:static}.details-header{padding:22px}.details-body{display:grid;grid-template-columns:1fr 1fr}.details-section{padding:18px 22px}.details-section:nth-child(odd){border-right:1px solid #edf0e7}.details-section:last-child{border-bottom:1px solid #edf0e7}.graph-board{min-height:440px}.details-header h2{font-size:23px}.details-summary{max-width:650px}.hero{align-items:flex-start}.hero-metrics{padding-top:5px;gap:14px}.metric-value{font-size:24px}}
+    @media(max-width:560px){.shell{padding:0 16px 23px}.topbar{min-height:67px;gap:10px}.brand-name{font-size:17px}.brand-mark{width:25px;height:25px}.brand-divider,.brand-subtitle{display:none}.top-actions{gap:3px}.quiet-button,.outline-button{padding:7px 9px;font-size:10px;min-height:34px}.hero{display:block;padding:26px 0 21px}.eyebrow{font-size:8px;margin-bottom:9px}.hero h1{font-size:30px;letter-spacing:-.6px}.hero p{font-size:12px;line-height:1.8;margin-top:11px}.hero-metrics{margin-top:24px;gap:20px;padding:0}.metric{min-width:47px}.metric-value{font-size:25px}.metric-label{font-size:9px}.metric-separator{height:29px}.metadata{gap:7px;font-size:9px;padding-bottom:20px}.metadata .spacer,.offline-badge{display:none}.meta-chip{padding:3px 6px}.navline{margin-bottom:15px;display:block}.tabs{width:100%;gap:3px}.tab{flex:1;padding:9px 6px;font-size:11px;justify-content:center;gap:5px;white-space:nowrap}.tab svg{width:13px;height:13px}.panel{border-radius:12px}.panel-heading{padding:19px 16px 15px}.panel-title{font-size:14px}.panel-description{font-size:10px;line-height:1.7}.counter-chip{font-size:9px}.filters{padding:0 16px 15px;gap:7px}.search input{height:38px;font-size:11px;padding-right:12px}.search-key{display:none}.status-filter{font-size:10px;padding:6px;max-width:113px}.search-result{padding-left:16px;padding-right:16px}.graph-board{padding:16px 19px 22px;min-height:0;width:auto!important}.flow-layers{display:flex;flex-direction:column;gap:27px}.flow-layer{width:100%}.layer-heading{padding:3px 0 11px}.layer-stack{gap:13px}.module-node{padding:13px 15px 11px;min-height:0}.node-summary{-webkit-line-clamp:2;min-height:0;font-size:11px}.node-title{font-size:15px}.node-top{margin-bottom:7px}.node-bottom{margin-top:10px;padding-top:8px}.node-files{font-size:10px}.graph-footer{padding:11px 15px;align-items:start}.legend{gap:9px;font-size:9px}.canvas-hint{display:none}.module-list{padding:0 16px 17px}.module-row{gap:9px}.module-row-number{min-width:16px;font-size:9px}.module-row h3{font-size:12px}.module-row p{font-size:10px;max-width:185px}.row-file-count{display:none}.module-row .badge{font-size:8px}.details-body{display:block}.details-section{padding:16px 19px}.details-section:nth-child(odd){border-right:0}.details-header{padding:20px 19px}.details-header h2{font-size:22px}.details-summary{font-size:12px}.file-link{font-size:11px}.impact-body{padding:0 16px 19px}.impact-columns{grid-template-columns:1fr;gap:20px}.impact-source{padding:12px}.impact-summary{gap:12px}.impact-summary strong{font-size:21px}.impact-summary span{font-size:10px}.footer{display:block;font-size:9px;line-height:1.9;margin-top:16px}.footer span{display:block}.footer span:last-child{text-align:left}.boot-state{margin:35px 16px;padding:25px}.boot-state h1{font-size:22px}.toast{bottom:15px}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+    @media print{.top-actions,.filters,.tabs,.impact-switch,.full-button,.footer{display:none}.shell{padding:0}.workspace{grid-template-columns:1fr}.details-panel{position:static}.canvas-viewport{overflow:visible}.graph-board{width:auto!important}.panel{break-inside:avoid;box-shadow:none}.hero{padding:15px 0}.metadata{padding-bottom:15px}}
+    .tabs{flex-wrap:wrap}.model-tab{color:#7e8677}.selection-strip{margin:0 23px 15px;padding:12px 14px;border:1px solid #e1e7dc;border-radius:9px;background:#f5f8ef;display:flex;gap:13px;align-items:flex-start}.selection-mode{font-size:10px;line-height:1.6;color:#426947;font-weight:650;white-space:nowrap;padding:3px 7px;background:#e5eedf;border-radius:4px}.selection-copy{min-width:0;flex:1}.selection-title{font-size:11px;color:#526c4c;overflow-wrap:anywhere}.selection-note{margin-top:4px;font-size:10px;line-height:1.8;color:#84927a}.native-filters{padding-bottom:11px}.native-viewport{overflow:hidden;border-top:1px solid var(--line)}.native-board{position:relative;padding:23px 29px 27px;background-image:radial-gradient(#d5ddd1 .65px,transparent .65px);background-size:18px 18px;min-height:270px}.native-groups{position:relative;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:37px 48px;align-items:start}.map-group{position:relative;min-width:0;background:var(--surface);border:1px solid #d6dfd0;border-radius:12px;box-shadow:0 3px 8px #263d2b08;overflow:hidden}.map-group.selected{border-color:#528365;box-shadow:0 0 0 1px #528365}.map-group-select{display:block;width:100%;text-align:left;background:none;padding:14px 15px 10px}.map-group-select:hover{background:#f3f7ee}.map-group-top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}.group-kind{color:#8a977e;font-size:9px}.group-count{font-size:10px;font-variant-numeric:tabular-nums;color:#6c805f}.map-group h3{font-size:13px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}.group-purpose{color:#829075;font-size:10px;line-height:1.7;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.native-node-list{margin:0 10px;max-height:435px;overflow:auto;border-top:1px solid #e9ede2}.native-node-button{width:100%;display:flex;gap:8px;align-items:flex-start;text-align:left;padding:9px 5px;background:none;border-bottom:1px solid #edf0e7;min-width:0}.native-node-button:last-child{border-bottom:0}.native-node-button:hover,.native-node-button.selected{background:#edf4e6}.native-node-button.selected{box-shadow:inset 2px 0 #4c805a}.identity-pill{display:inline-flex;align-items:center;justify-content:center;font:8px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid #d9e1d2;padding:1px 4px;border-radius:4px;color:#6c805d;background:#f2f5ed;flex-shrink:0}.identity-pill.mem{color:#856796;background:#f5eef8;border-color:#e5d9eb}.identity-pill.spec{color:#9b7d44;background:#f8f3e8;border-color:#ece2cb}.native-node-copy{min-width:0;flex:1}.native-node-copy strong{display:block;font-size:10px;font-weight:550;line-height:1.6;overflow-wrap:anywhere}.native-node-copy small{display:block;color:#91a080;font-size:8px;line-height:1.65;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.native-node-arrow{font-size:10px;color:#9aac8b}.map-group-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px 10px;border-top:1px solid #edf0e7;background:#fafbf6}.map-group-footer button{font-size:9px;color:#627e52;background:transparent;padding:3px 0;text-align:left}.map-group-footer span{font-size:8px;color:#9aa58d}.native-more{padding:0 23px;text-align:center}.native-more .outline-button{margin:15px 0 0;font-size:10px}.native-connections{position:absolute;inset:0;z-index:0;overflow:visible;pointer-events:none}.native-connection{stroke:#bed0b5;stroke-width:1.25;fill:none}.native-connection.derived{stroke-dasharray:4 4}.native-connection.selected{stroke:#62835c;stroke-width:1.8}.native-edge-hit{fill:none;stroke:transparent;stroke-width:13;pointer-events:stroke;cursor:pointer}.native-edge-count{font:8px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#708362;text-anchor:middle;dominant-baseline:middle;pointer-events:none}.native-edge-label-bg{fill:#f7f9f2;stroke:#dbe4d4;stroke-width:.7;pointer-events:none}.native-edge-group:focus{outline:none}.native-edge-group:focus .native-connection{stroke:#345e43;stroke-width:3}.native-edge-list{padding:16px 23px 15px;border-top:1px solid var(--line)}.native-edge-list:empty{display:none}.edge-list-title{display:flex;justify-content:space-between;align-items:center;color:#7b8e6b;font-size:10px;margin-bottom:8px}.edge-chips{display:flex;gap:7px;flex-wrap:wrap}.edge-chip{border:1px solid #dce5d4;border-radius:6px;padding:5px 8px;background:#f5f8ef;color:#748a64;font-size:9px;max-width:100%;text-align:left;overflow-wrap:anywhere}.edge-chip:hover,.edge-chip.selected{background:#e9f1e1;border-color:#96b17f;color:#48603e}.native-detail-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}.authority-pill{font-size:9px;line-height:1.6;padding:2px 7px;border-radius:4px;background:#edf1e8;color:#708164}.authority-pill.asserted{background:#eeeaf3;color:#806d8c}.node-context{font-size:10px;color:#859776;line-height:1.85;overflow-wrap:anywhere}.detail-kv{margin:0;padding:0}.detail-kv div{display:grid;grid-template-columns:60px minmax(0,1fr);gap:8px;margin:7px 0;font-size:10px;line-height:1.8}.detail-kv dt{color:#91a180}.detail-kv dd{margin:0;color:#60774f;overflow-wrap:anywhere}.native-relation{padding:10px 0;border-bottom:1px solid #e8eee0}.native-relation:last-child{border-bottom:0}.native-relation .relation-button{padding:0}.native-relation .relation-button strong{overflow-wrap:anywhere;min-width:0}.native-relation .relation-button span{flex-shrink:0}.native-relation-meta{font-size:9px;color:#93a181;margin-top:5px;overflow-wrap:anywhere}.native-relation-id{font-size:8px;color:#99a58c;overflow-wrap:anywhere;margin-top:4px}.native-raw{font-size:9px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#f3f6ed;border-radius:6px;padding:10px;margin-top:8px}.section-action{display:inline-flex;align-items:center;background:none;color:#678158;font-size:10px;padding:9px 0 0}.context-alert{font-size:10px;line-height:1.8;color:#9b7a43;background:#faf5e8;border:1px solid #ede2c9;border-radius:7px;padding:10px 12px;margin-top:10px}.evolution-body{padding:0 23px 24px}.revision-compare{display:flex;align-items:center;gap:15px;padding:16px 18px;background:#f4f7ee;border:1px solid #e1e8d7;border-radius:10px;margin-bottom:13px}.revision-block{flex:1;min-width:0}.revision-block small{display:block;font-size:9px;color:#92a080;margin-bottom:5px}.revision-block strong{display:block;color:#526f46;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.revision-arrow{font-size:20px;color:#8caa78}.evolution-note{color:#8d9b7c;font-size:10px;line-height:1.8}.evolution-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:18px 0}.evolution-category{padding:12px 8px;border:1px solid #e1e8d8;background:#fafbf6;border-radius:8px;text-align:left}.evolution-category[aria-pressed=true]{background:#edf4e5;border-color:#98b582}.evolution-category strong{display:block;font-size:21px;font-weight:550;line-height:1.2;color:#607e4f}.evolution-category span{display:block;font-size:10px;color:#839970;margin-top:5px}.evolution-list-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #e6ecdd;padding:4px 0 12px}.evolution-list-heading h3{font-size:12px;font-weight:600}.evolution-list-heading select{font-size:10px;height:31px;border:1px solid #dce5d2;border-radius:6px;padding:4px 7px;background:#fafbf6;color:#7b9068}.evolution-row{display:flex;align-items:flex-start;gap:11px;width:100%;background:none;text-align:left;padding:14px 0;border-bottom:1px solid #ebefe3}.evolution-row:hover{background:#f5f8ef}.change-mark{font-size:10px;font-weight:650;line-height:21px;min-width:33px;text-align:center;flex-shrink:0;border-radius:5px;background:#edf2e6;color:#6c8755}.change-mark.removed{color:#a66f65;background:#f7eee8}.change-mark.changed,.change-mark.modified{color:#a18b52;background:#f6f1e1}.evolution-row-copy{flex:1;min-width:0}.evolution-row strong{display:block;font-size:11px;line-height:1.7;font-weight:550;overflow-wrap:anywhere}.evolution-row small{display:block;font-size:9px;line-height:1.75;color:#94a17f;overflow-wrap:anywhere;margin-top:4px}.evolution-row .arrow{font-size:12px;color:#97aa86;flex-shrink:0;padding-top:4px}.evolution-unavailable{padding:37px 12px 43px;text-align:center}.evolution-unavailable .placeholder-mark{font-size:20px;margin-bottom:18px}.evolution-unavailable h3{font-size:17px;font-weight:600;margin-bottom:10px}.evolution-unavailable p{color:#899979;font-size:11px;line-height:1.9;max-width:530px;margin:0 auto}.snapshot-note{font-size:10px;color:#9a8254;line-height:1.8;margin-top:10px}.snapshot-field{margin-top:10px;font-size:10px}.snapshot-field strong{display:block;font-size:10px;color:#789063;font-weight:550;margin-bottom:5px}.snapshot-field pre{font-size:9px;line-height:1.8;background:#f1f5e9;border-radius:5px;padding:9px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
+    @media(max-width:1100px){.tab{padding:9px 12px}.native-board{padding-left:25px;padding-right:25px}.native-groups{column-gap:36px}.selection-strip{margin-left:19px;margin-right:19px}.native-edge-list,.evolution-body{padding-left:19px;padding-right:19px}.native-node-copy small{max-width:170px}.evolution-category{padding:10px 7px}.evolution-category strong{font-size:19px}}
+    @media(max-width:850px){.native-groups{gap:35px 48px}.native-node-copy small{max-width:none}.native-board{padding:23px 30px 27px}.native-group-detail{display:block}}
+    @media(max-width:560px){.tabs{flex-wrap:wrap;gap:4px}.tab{flex:1 1 calc(33.333% - 5px);padding:8px 5px;min-height:35px;font-size:10px}.tab.primary-tab{flex-basis:calc(50% - 4px)}.navline{margin-bottom:14px}.selection-strip{margin:0 16px 13px;padding:10px 11px;gap:8px}.selection-mode{font-size:9px}.selection-title{font-size:10px}.selection-note{font-size:9px}.native-filters{padding-bottom:9px}.native-groups{grid-template-columns:minmax(0,1fr);gap:24px}.native-board{padding:18px 24px 20px 33px}.map-group-select{padding:13px 14px 9px}.native-node-copy strong{font-size:11px}.native-node-copy small{font-size:9px}.native-node-button{padding-top:10px;padding-bottom:10px}.identity-pill{font-size:8px}.native-edge-list{padding:13px 16px}.edge-chips{gap:6px}.edge-chip{font-size:9px;padding:5px 7px}.native-more{padding:0 16px}.evolution-body{padding:0 16px 20px}.revision-compare{padding:13px 12px;gap:11px}.revision-block strong{font-size:11px}.evolution-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:15px 0}.evolution-category strong{font-size:21px}.evolution-category span{font-size:9px}.evolution-row{gap:9px;padding:12px 0}.evolution-row strong{font-size:10px}.evolution-row small{font-size:8px}.change-mark{font-size:9px;min-width:29px}.evolution-unavailable{padding:25px 6px 32px}.evolution-unavailable h3{font-size:16px}.details-body.native-group-detail{display:block}.detail-kv div{font-size:10px}.native-edge-list .small-note{font-size:9px}}
+    @media print{.native-more,.map-group-footer,.native-edge-list{display:none}.native-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.native-node-list{max-height:none}.native-connections{display:none}}
+    .native-groups{pointer-events:none}.map-group{pointer-events:auto}.native-scope-bar{display:flex;align-items:center;gap:12px;margin:0 23px 14px;flex-wrap:wrap}.native-scope-bar .impact-switch{margin:0}.native-scope-bar .impact-switch button{font-size:10px}.native-scope-bar .small-note{font-size:9px}.focus-marker{flex-shrink:0;padding:1px 4px;background:#e8eee1;border-radius:3px;font-size:8px;line-height:1.8;color:#73855c}.evolution-row[aria-pressed=true]{background:#edf4e5;box-shadow:inset 2px 0 #75965f;padding-left:8px}
+    @media(max-width:1100px){.native-scope-bar{margin-left:19px;margin-right:19px}}
+    @media(max-width:560px){.native-scope-bar{margin:0 16px 12px;gap:7px}.native-scope-bar .impact-switch{width:100%;display:flex}.native-scope-bar .impact-switch button{flex:1;font-size:10px}.focus-marker{font-size:8px}}
+  </style>
+</head>
+<body>
+  <noscript><p class="noscript">架构浏览器需要 JavaScript。此页面离线运行，不向外部发送数据。</p></noscript>
+  <section id="boot-state" class="boot-state" hidden>
+    <div class="eyebrow">SPECMESH · ARCHITECTURE EXPLORER</div>
+    <h1>先构建，再浏览你的架构。</h1>
+    <p id="boot-message">这是页面模板。构建器会把当前代码、模块声明和检查证据打包成可离线打开的 HTML。</p>
+    <pre>python3 scripts/build_architecture.py --root . --output dist/architecture</pre>
+    <p>构建后打开 <code>dist/architecture/index.html</code>。需要更新检查状态时，明确加入 <code>--run-checks</code>。</p>
+  </section>
+  <div id="app" class="shell" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">SpecMesh</span><span class="brand-divider" aria-hidden="true"></span><span class="brand-subtitle">Architecture Explorer</span></div>
+      <div class="top-actions"><button id="share-view" class="quiet-button" type="button">复制视图链接</button><a id="repository-link" class="outline-button" target="_blank" rel="noopener noreferrer">打开仓库 <span class="arrow" aria-hidden="true">↗</span></a></div>
+    </header>
+    <section class="hero">
+      <div><div class="eyebrow">A LIVING MAP OF YOUR PROJECT</div><h1 id="project-title">架构浏览器</h1><p id="project-subtitle">沿着真实的代码、记忆与规范，理解项目如何连接与演化。</p></div>
+      <div class="hero-metrics" aria-label="图谱概览"><div class="metric"><span id="module-count" class="metric-value">—</span><span id="metric-nodes-label" class="metric-label">原生节点</span></div><span class="metric-separator"></span><div class="metric"><span id="relation-count" class="metric-value">—</span><span id="metric-edges-label" class="metric-label">真实关系</span></div><span class="metric-separator"></span><div class="metric"><span id="attention-count" class="metric-value">—</span><span id="metric-third-label" class="metric-label">职责区域</span></div></div>
+    </section>
+    <div class="metadata"><span id="repository-id" class="meta-chip"></span><span class="meta-chip"><i class="revision-dot" aria-hidden="true"></i><span id="source-revision" class="mono"></span></span><span id="dirty-state" class="meta-chip dirty-chip" hidden>工作区含修改</span><span id="generated-time"></span><span class="spacer"></span><span class="offline-badge">离线可用 · 无后台服务</span></div>
+    <div id="share-fallback" class="share-fallback" hidden>当前浏览器未开放剪贴板，请复制下面的地址。<input id="share-address" aria-label="当前视图地址" readonly></div>
+    <div class="navline">
+      <nav class="tabs" role="tablist" aria-label="架构视图">
+        <button id="tab-native" class="tab primary-tab" role="tab" aria-selected="true" aria-controls="panel-native" data-view="native"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="4" cy="5" r="2.5"/><circle cx="15" cy="4" r="2.5"/><circle cx="10" cy="15" r="2.5"/><path d="m6.5 5 6-1M5.5 7l3 5.5M14 6.5l-3 6"/></svg>代码图谱</button>
+        <button id="tab-evolution" class="tab primary-tab" role="tab" aria-selected="false" aria-controls="panel-evolution" data-view="evolution" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3v14M17 3v14M6 7h7l-2-2M13 7l-2 2M14 13H7l2-2M7 13l2 2"/></svg>演化对比</button>
+        <button id="tab-overview" class="tab model-tab" role="tab" aria-selected="false" aria-controls="panel-overview" data-view="overview" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="6.5" y="2" width="7" height="5" rx="1"/><rect x="1" y="13" width="7" height="5" rx="1"/><rect x="12" y="13" width="7" height="5" rx="1"/><path d="M10 7v3H4.5v3M10 10h5.5v3"/></svg>业务模块</button>
+        <button id="tab-modules" class="tab model-tab" role="tab" aria-selected="false" aria-controls="panel-modules" data-view="modules" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="2" y="12" width="5" height="5" rx="1"/><path d="M10 3.5h8M10 6h6M10 13.5h8M10 16h6"/></svg>模块清单</button>
+        <button id="tab-impact" class="tab model-tab" role="tab" aria-selected="false" aria-controls="panel-impact" data-view="impact" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="4" cy="10" r="2.5"/><circle cx="15.5" cy="4" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/><path d="M6.5 9l6.5-4M6.5 11l6.5 4"/></svg>变更影响</button>
+      </nav>
+      <span class="nav-note">从原生图谱开始，逐层展开。</span>
+    </div>
+    <div class="workspace">
+      <main class="panel">
+        <div class="panel-heading"><div><h2 id="view-title" class="panel-title">从全局理解项目</h2><p id="view-description" class="panel-description">选择一个模块，查看职责、上下游与最近检查。</p></div><span id="view-counter" class="counter-chip"></span></div>
+        <div id="filter-bar" class="filters"><label class="search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="module-search" type="search" placeholder="搜索模块、职责或源码…" aria-label="搜索模块、职责或源码" autocomplete="off"><span class="search-key" aria-hidden="true">/</span></label><select id="status-filter" class="status-filter" aria-label="按检查状态筛选"><option value="all">全部状态</option><option value="pass">检查通过</option><option value="fail">检查失败</option><option value="unknown">未验证</option><option value="stale">证据过期</option><option value="blocked">来源待确认</option></select></div>
+        <p id="search-result" class="search-result" hidden></p>
+        <section id="panel-native" role="tabpanel" aria-labelledby="tab-native">
+          <div id="native-selection" class="selection-strip"></div>
+          <div class="native-scope-bar"><div class="impact-switch" role="group" aria-label="图谱显示范围"><button id="native-scope-selected" type="button" aria-pressed="true">Map 预算选择</button><button id="native-scope-full" type="button" aria-pressed="false">查看完整关系</button></div><span id="native-scope-note" class="small-note"></span></div>
+          <div class="filters native-filters"><label class="search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="native-search" type="search" placeholder="查找本页节点、路径或 ID…" aria-label="查找本页已选择的图谱节点" autocomplete="off"><span class="search-key" aria-hidden="true">/</span></label><select id="native-kind" class="status-filter" aria-label="按原生节点身份筛选"><option value="all">全部身份</option><option value="code">code · 代码</option><option value="mem">mem · 记忆</option><option value="spec">spec · 规范</option><option value="other">其他身份</option></select></div>
+          <p id="native-search-result" class="search-result"></p>
+          <div id="native-viewport" class="native-viewport"><div id="native-board" class="native-board"><svg id="native-connections" class="native-connections" aria-label="原生关系按展示分组聚合"></svg><div id="native-groups" class="native-groups"></div><div id="native-empty" class="empty-state" hidden></div></div></div>
+          <div id="native-more" class="native-more"></div>
+          <div id="native-edge-list" class="native-edge-list"></div>
+          <div class="graph-footer"><div class="legend"><span class="legend-item"><i class="legend-line"></i>项目声明</span><span class="legend-item"><i class="legend-line derived"></i>代码派生</span></div><span class="canvas-hint">连线数量来自原生 Map</span></div>
+        </section>
+        <section id="panel-evolution" role="tabpanel" aria-labelledby="tab-evolution" hidden><div id="evolution-body" class="evolution-body"></div></section>
+        <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+          <div id="canvas-viewport" class="canvas-viewport"><div id="graph-board" class="graph-board"><svg id="connections" class="connections" aria-hidden="true"></svg><div id="flow-layers" class="flow-layers"></div><div id="graph-empty" class="graph-empty" hidden>尚未声明架构模块。</div></div></div>
+          <div class="graph-footer"><div class="legend"><span class="legend-item"><i class="legend-line"></i>声明关系</span><span class="legend-item"><i class="legend-line derived"></i>代码关系</span><span class="legend-item"><i class="legend-line inactive"></i>待确认</span></div><span class="canvas-hint">方向：上游 → 下游</span></div>
+        </section>
+        <section id="panel-modules" role="tabpanel" aria-labelledby="tab-modules" hidden><div id="module-list" class="module-list"></div><div id="list-empty" class="empty-state" hidden><h3>没有匹配的模块</h3><p>换一个关键词，或选择全部状态。</p></div></section>
+        <section id="panel-impact" role="tabpanel" aria-labelledby="tab-impact" hidden>
+          <div class="impact-body"><div class="impact-switch" role="group" aria-label="变更来源"><button id="impact-actual" type="button" aria-pressed="true">本次 Git 变更</button><button id="impact-manual" type="button" aria-pressed="false">假设路径</button></div>
+            <div id="actual-changes" class="impact-source"><div id="change-baseline" class="impact-source-title"></div><ul id="changed-files" class="changed-files"></ul><p id="change-unavailable" class="small-note" hidden></p></div>
+            <div id="manual-changes" class="impact-source" hidden><label class="path-label" for="changed-paths">如果这些文件改变，会影响哪里？</label><textarea id="changed-paths" class="path-input" placeholder="每行一个仓库相对路径，例如：&#10;scripts/map_v0.py" spellcheck="false"></textarea><p class="impact-explanation">这是影响模拟，不会修改文件或执行测试。</p></div>
+            <div id="impact-result"></div>
+          </div>
+        </section>
+      </main>
+      <aside id="details-panel" class="panel details-panel" aria-label="图谱与模块详情"></aside>
+    </div>
+    <footer class="footer"><span>code · mem · spec 保留原生身份；目录只作展示分组。</span><span>结构存在不等于检查通过 · SpecMesh</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script id="architecture-data" type="application/json">__SPECMESH_DATA__</script>
+  <script>
+  (function () {
+    "use strict";
+    var byId = function (id) { return document.getElementById(id); };
+    var labels = {pass:"检查通过",fail:"检查失败",unknown:"未验证",stale:"证据过期",blocked:"来源待确认"};
+    var areaLabels = {current:"当前有效",candidate_rebind:"位置已变，待确认",unresolved:"未找到锚点",ambiguous:"存在多个候选",superseded:"已被替代",unbound:"未绑定"};
+    var reasons = {not_run:"尚未执行检查",check_not_run:"尚未执行检查",no_results:"未提供检查结果",no_checks_declared:"未声明检查",source_changed:"源码已变化，需要重新检查",revision_changed:"代码版本已变化，需要重新检查",fingerprint_mismatch:"输入内容已变化，需要重新检查",input_fingerprint_changed:"输入内容已变化，需要重新检查",results_stale:"检查证据已经过期",command_not_found:"当前环境缺少检查工具",executable_not_found:"当前环境缺少检查工具",command_unavailable:"当前环境缺少检查工具",timeout:"检查超时",check_failed:"检查未通过",not_specified:"未指定比较基线",base_ref_not_supplied:"未指定比较基线",base_ref_unavailable:"无法读取比较基线",not_a_git_repository:"当前输入不在 Git 仓库中"};
+    var data;
+    try {
+      data = JSON.parse(byId("architecture-data").textContent);
+      if (!data || data.schema !== "specmesh-architecture-view-v1" || !Array.isArray(data.modules)) { throw new Error("unsupported_payload"); }
+    } catch (error) {
+      byId("boot-state").hidden = false;
+      if (byId("architecture-data").textContent.trim().charAt(0) === "{") {
+        byId("boot-message").textContent = "页面数据无法读取或版本不匹配。请从当前仓库重新构建；不会展示猜测的架构。";
+      }
+      return;
+    }
+    var modules = data.modules, moduleMap = new Map(modules.map(function (m) { return [m.id,m]; }));
+    var relations = (data.relations || []).filter(function (r) { return moduleMap.has(r.from) && moduleMap.has(r.to); });
+    var checks = new Map((data.checks || []).map(function (c) { return [c.id,c]; }));
+    var layers = data.layers || [], layerMap = new Map(layers.map(function (l) { return [l.id,l]; }));
+    var state = {view:"native",selected:null,query:"",status:"all",impactMode:"actual",expandedFiles:false};
+    var nodeButtons = new Map(), rowButtons = new Map(), toastTimer, edgeFrame;
+    var svgNS = "http://www.w3.org/2000/svg";
+    var nativeMap = data.map || {}, nativePresent = Array.isArray(nativeMap.nodes);
+    var nativeNodes = nativePresent ? nativeMap.nodes : [], nativeNodeMap = new Map(nativeNodes.map(function (node) { return [node.id,node]; }));
+    var nativeEdges = (nativeMap.edges || nativeMap.relations || []).filter(function (edge) { return nativeNodeMap.has(edge.from) && nativeNodeMap.has(edge.to); });
+    var nativeAreas = nativeMap.areas || {}, mapSelection = nativeMap.selection || {};
+    var selectedNativeIds = new Set(Array.isArray(mapSelection.node_ids) ? mapSelection.node_ids : nativeNodes.map(function (node) { return node.id; }));
+    var selectedEdgeKeys = Array.isArray(mapSelection.edge_keys) ? new Set(mapSelection.edge_keys) : null;
+    var selectedNativeNodes = (Array.isArray(mapSelection.node_ids) ? mapSelection.node_ids.map(function (id) { return nativeNodeMap.get(id); }).filter(Boolean) : nativeNodes.slice());
+    var selectedNativeEdges = nativeEdges.filter(function (edge) { return selectedNativeIds.has(edge.from) && selectedNativeIds.has(edge.to) && (!selectedEdgeKeys || selectedEdgeKeys.has(nativeEdgeKey(edge))); });
+    var defaultNativeScope = selectedNativeEdges.length === 0 && nativeEdges.length > 0 ? "full" : "selection";
+    var nativeState = {scope:defaultNativeScope,query:"",identity:"all",detail:"overview",node:null,group:null,edge:null,groupLimit:8,edgeLimit:12,allEdgeLimit:24};
+    var nativeGroups = [], nativeGroupMap = new Map(), nodeGroupMap = new Map(), aggregateEdges = [], aggregateMap = new Map();
+    var expandedGroups = new Map(), nativeRelationLimits = new Map(), visibleGroupElements = new Map(), nativeEdgeFrame;
+    var evolution = data.evolution || {}, evolutionState = {category:"nodes",change:"all",limit:40,detail:null};
+    function el(tag, className, text) {
+      var result = document.createElement(tag);
+      if (className) { result.className = className; }
+      if (text !== undefined && text !== null) { result.textContent = String(text); }
+      return result;
+    }
+    function svgEl(tag, attrs) {
+      var result = document.createElementNS(svgNS,tag);
+      Object.keys(attrs || {}).forEach(function (key) { result.setAttribute(key,attrs[key]); });
+      return result;
+    }
+    function statusOf(value) { return Object.prototype.hasOwnProperty.call(labels,value) ? value : "unknown"; }
+    function badge(value) { var status = statusOf(value); return el("span","badge " + status,labels[status]); }
+    function safeUrl(value) {
+      if (typeof value !== "string") { return null; }
+      try { var url = new URL(value); return url.protocol === "https:" ? url.href : null; } catch (error) { return null; }
+    }
+    function link(text, url) {
+      var href = safeUrl(url);
+      if (!href) { return el("span","",text); }
+      var a = el("a","",text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+    }
+    function fileList(module) {
+      return Array.isArray(module.files) ? module.files.map(function (file) { return typeof file === "string" ? {path:file,exists:true} : file; }) : (module.paths || []).map(function (path) { return {path:path,exists:true}; });
+    }
+    function moduleChecks(module) {
+      return (module.checks || module.check_ids || []).map(function (item) { return typeof item === "string" ? checks.get(item) || {id:item,label:item,status:"unknown"} : item; });
+    }
+    function readableReason(reason) {
+      if (typeof reason !== "string") { return ""; }
+      var extra = {no_matching_result:"尚未保存这项检查的结果",unverifiable_result_metadata:"已有结果缺少可核对的记录，需要重新检查",source_or_definition_changed:"源码或检查定义已经变化，需要重新检查",sources_changed_during_checks:"检查期间源码发生变化，需要重新检查",git_diff_unavailable:"无法读取本次 Git 差异",git_unavailable:"当前环境无法读取 Git 信息",command_completed:"检查已完成",endpoint_or_evidence_not_current:"关联模块或关系依据已经变化，暂不用于影响推演"};
+      if (extra[reason]) { return extra[reason]; }
+      var prefixes = {path_not_in_current_sources:"当前源码中未找到路径",anchor_not_current:"当前源码中未找到锚点",area_not_current:"职责区域需要重新确认"};
+      var separator = reason.indexOf(":");
+      if (separator > 0 && prefixes[reason.slice(0,separator)]) { return prefixes[reason.slice(0,separator)] + "：" + reason.slice(separator + 1); }
+      return reasons[reason] || reason.replace(/_/g," ");
+    }
+    function formatTime(value) {
+      if (!value) { return "时间未记录"; }
+      var date = new Date(value);
+      if (isNaN(date.getTime())) { return "时间未记录"; }
+      return date.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+    }
+    function shortRevision(value) { return typeof value === "string" && value ? value.slice(0,8) : "未绑定提交"; }
+    function layerLabel(module) { var layer = layerMap.get(module.layer); return layer ? layer.label : module.layer || "模块"; }
+    function normalizedPath(value) {
+      var path = String(value || "").trim().replace(/\\/g,"/").replace(/^\.\/+/,"");
+      return !path || path.charAt(0) === "/" || path.split("/").includes("..") ? null : path.replace(/\/+$/,"");
+    }
+    function moduleOwns(module, path) {
+      return (module.paths || []).concat(fileList(module).map(function (file) { return file.path; })).some(function (value) {
+        var base = normalizedPath(value); return base && (path === base || path.indexOf(base + "/") === 0);
+      });
+    }
+    function matching(module) {
+      var text = [module.title,module.summary,module.id,module.area].concat(module.paths || []).concat(fileList(module).map(function (f) { return f.path; })).join(" ").toLocaleLowerCase();
+      return (state.status === "all" || statusOf(module.status) === state.status) && (!state.query || text.includes(state.query.toLocaleLowerCase()));
+    }
+    function relatedIds() {
+      var ids = new Set();
+      relations.forEach(function (r) {
+        if (r.active === false) { return; }
+        if (r.from === state.selected) { ids.add(r.to); }
+        if (r.to === state.selected) { ids.add(r.from); }
+      });
+      return ids;
+    }
+    function updateHash() {
+      var params = new URLSearchParams();
+      params.set("view",state.view);
+      if (state.view === "native") {
+        params.set("scope",nativeState.scope);
+        if (nativeState.detail === "node" && nativeState.node) { params.set("node",nativeState.node); }
+        if (nativeState.detail === "group" && nativeState.group) { params.set("group",nativeState.group); }
+        if (nativeState.detail === "edge" && nativeState.edge) { params.set("edge",nativeState.edge); }
+        if (nativeState.detail === "all-edges") { params.set("edges","all"); }
+        if (nativeState.query) { params.set("q",nativeState.query); }
+        if (nativeState.identity !== "all") { params.set("identity",nativeState.identity); }
+      } else if (state.view === "evolution") {
+        params.set("category",evolutionState.category);
+        if (evolutionState.change !== "all") { params.set("change",evolutionState.change); }
+        if (evolutionState.detail) { params.set("entry",evolutionState.detail); }
+      } else {
+        if (state.selected) { params.set("module",state.selected); }
+        if (state.query) { params.set("q",state.query); }
+        if (state.status !== "all") { params.set("status",state.status); }
+      }
+      if (state.view === "impact" && state.impactMode === "manual") {
+        params.set("mode","manual");
+        if (byId("changed-paths").value.trim()) { params.set("paths",byId("changed-paths").value.trim()); }
+      }
+      try { history.replaceState(null,"","#" + params.toString()); } catch (error) {}
+    }
+    function parseHash() {
+      var params = new URLSearchParams(location.hash.slice(1));
+      var allowed = modules.length ? ["native","evolution","overview","modules","impact"] : ["native","evolution"];
+      state.view = allowed.includes(params.get("view")) ? params.get("view") : "native";
+      state.selected = moduleMap.has(params.get("module")) ? params.get("module") : (modules[0] ? modules[0].id : null);
+      state.query = !["native","evolution"].includes(state.view) ? params.get("q") || "" : "";
+      state.status = Object.prototype.hasOwnProperty.call(labels,params.get("status")) ? params.get("status") : "all";
+      nativeState.query = state.view === "native" ? params.get("q") || "" : "";
+      nativeState.identity = ["code","mem","spec","other"].includes(params.get("identity")) ? params.get("identity") : "all";
+      nativeState.scope = ["full","selection"].includes(params.get("scope")) ? params.get("scope") : defaultNativeScope; prepareNative();
+      nativeState.detail = "overview"; nativeState.node = null; nativeState.group = null; nativeState.edge = null;
+      if (nativeNodeMap.has(params.get("node"))) { nativeState.detail = "node"; nativeState.node = params.get("node"); }
+      else if (nativeGroupMap.has(params.get("group"))) { nativeState.detail = "group"; nativeState.group = params.get("group"); }
+      else if (aggregateMap.has(params.get("edge"))) { nativeState.detail = "edge"; nativeState.edge = params.get("edge"); }
+      else if (params.get("edges") === "all") { nativeState.detail = "all-edges"; }
+      evolutionState.category = ["nodes","edges","areas","files","records"].includes(params.get("category")) ? params.get("category") : "nodes";
+      evolutionState.change = ["added","removed","changed"].includes(params.get("change")) ? params.get("change") : "all";
+      evolutionState.detail = params.get("entry") || null;
+      state.impactMode = params.get("mode") === "manual" ? "manual" : "actual";
+      if (params.has("paths")) { byId("changed-paths").value = params.get("paths"); }
+      setImpactMode(state.impactMode,false);
+    }
+    function selectModule(id, update) {
+      if (!moduleMap.has(id)) { return; }
+      state.selected = id; state.expandedFiles = false;
+      updateSelection(); renderDetails();
+      if (update !== false) {
+        updateHash();
+        if (window.innerWidth < 850) { byId("details-panel").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth",block:"start"}); }
+      }
+    }
+    function setView(view, update) {
+      if (!["native","evolution"].includes(view) && !modules.length) { view = "native"; }
+      state.view = view;
+      document.querySelectorAll(".tab").forEach(function (tab) {
+        var active = tab.dataset.view === view; tab.setAttribute("aria-selected",String(active)); tab.tabIndex = active ? 0 : -1;
+        byId("panel-" + tab.dataset.view).hidden = !active;
+      });
+      var titles = {native:["沿真实连接理解项目","保留 Map 的原生身份，按职责区域与目录逐层展开。"],evolution:["看见架构如何演化","对比明确的两个版本，追踪节点、关系、职责区域与项目记录。"],overview:["项目声明的业务模块","这是可选业务视图；模块职责、关系与检查由项目明确声明。"],modules:["沿职责找到实现","模块、源码与检查证据，一处查阅。"],impact:["变更会传到哪里？","沿现有业务关系追踪下游，找到应该重新检查的地方。"]};
+      byId("view-title").textContent = titles[view][0]; byId("view-description").textContent = titles[view][1];
+      byId("filter-bar").hidden = !["overview","modules"].includes(view); byId("search-result").hidden = !["overview","modules"].includes(view) || (!state.query && state.status === "all");
+      byId("view-counter").textContent = view === "native" ? nativePresent ? activeNativeNodes().length + (nativeState.scope === "full" ? " 个完整节点" : " 个预算节点") : "等待图谱数据" : view === "evolution" ? "版本对比" : view === "impact" ? "影响分析" : modules.length + " 个模块";
+      if (view === "native") { renderNative(); renderNativeDetails(); scheduleNativeEdges(); }
+      if (view === "evolution") { renderEvolution(); renderEvolutionDetails(); }
+      if (!["native","evolution"].includes(view)) { renderDetails(); }
+      if (view === "overview") { scheduleEdges(); }
+      if (view === "impact") { renderImpact(); }
+      if (update !== false) { updateHash(); }
+    }
+    function renderGraph() {
+      var container = byId("flow-layers"); container.replaceChildren();
+      var allLayers = layers.slice();
+      modules.forEach(function (module) {
+        if (!allLayers.some(function (layer) { return layer.id === module.layer; })) {
+          var extra = {id:module.layer || "other",label:module.layer || "其他模块"}; allLayers.push(extra); layerMap.set(extra.id,extra);
+        }
+      });
+      allLayers = allLayers.filter(function (layer) { return modules.some(function (module) { return (module.layer || "other") === layer.id; }); });
+      container.style.gridTemplateColumns = "repeat(" + Math.max(allLayers.length,1) + ", minmax(178px, 1fr))";
+      container.dataset.layerCount = String(allLayers.length);
+      allLayers.forEach(function (layer,index) {
+        var col = el("div","flow-layer");
+        var heading = el("div","layer-heading"); heading.append(el("span","layer-number",String(index + 1).padStart(2,"0")),el("span","",layer.label)); col.append(heading);
+        var stack = el("div","layer-stack");
+        modules.filter(function (module) { return (module.layer || "other") === layer.id; }).sort(function (a,b) { return (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id); }).forEach(function (module) {
+          var button = el("button","module-node"); button.type = "button"; button.dataset.module = module.id; button.setAttribute("aria-label",module.title + "，" + labels[statusOf(module.status)] + "，查看详情");
+          var top = el("div","node-top"); top.append(el("span","node-number",String(modules.indexOf(module) + 1).padStart(2,"0")),el("span","node-arrow","↗"));
+          var bottom = el("div","node-bottom"); bottom.append(badge(module.status),el("span","node-files",fileList(module).length + " 个源文件"));
+          button.append(top,el("h3","node-title",module.title),el("p","node-summary",module.summary),bottom);
+          button.addEventListener("click",function () { selectModule(module.id); }); stack.append(button); nodeButtons.set(module.id,button);
+        });
+        col.append(stack); container.append(col);
+      });
+      byId("graph-empty").hidden = modules.length > 0;
+    }
+    function renderList() {
+      var list = byId("module-list"); list.replaceChildren();
+      modules.forEach(function (module,index) {
+        var row = el("button","module-row"); row.type = "button"; row.dataset.module = module.id;
+        var copy = el("div","module-row-copy"); copy.append(el("h3","",module.title),el("p","",module.summary));
+        row.append(el("span","module-row-number",String(index + 1).padStart(2,"0")),copy,el("span","row-layer",layerLabel(module)),el("span","row-file-count",fileList(module).length + " 文件"),badge(module.status));
+        row.addEventListener("click",function () { selectModule(module.id); }); list.append(row); rowButtons.set(module.id,row);
+      });
+    }
+    function updateSelection() {
+      var matches = modules.filter(matching), related = relatedIds();
+      nodeButtons.forEach(function (button,id) {
+        button.classList.toggle("selected",id === state.selected); button.classList.toggle("is-related",related.has(id)); button.classList.toggle("is-muted",!matching(moduleMap.get(id)));
+        button.setAttribute("aria-pressed",String(id === state.selected));
+      });
+      rowButtons.forEach(function (button,id) { button.hidden = !matching(moduleMap.get(id)); button.classList.toggle("selected",id === state.selected); button.setAttribute("aria-pressed",String(id === state.selected)); });
+      byId("list-empty").hidden = matches.length > 0;
+      byId("search-result").textContent = "匹配 " + matches.length + " / " + modules.length + " 个模块" + (state.view === "overview" ? " · 保留位置，淡化未匹配模块" : "");
+      byId("search-result").hidden = !["overview","modules"].includes(state.view) || (!state.query && state.status === "all");
+      scheduleEdges();
+    }
+    function scheduleEdges() { if (edgeFrame) { cancelAnimationFrame(edgeFrame); } edgeFrame = requestAnimationFrame(drawEdges); }
+    function drawEdges() {
+      edgeFrame = null;
+      if (byId("panel-overview").hidden) { return; }
+      var board = byId("graph-board"), viewport = byId("canvas-viewport"), container = byId("flow-layers");
+      var mobile = window.matchMedia("(max-width:560px)").matches;
+      var count = Number(container.dataset.layerCount || 1), gap = window.innerWidth > 1100 ? 46 : 34;
+      if (!mobile) { board.style.width = Math.max(viewport.clientWidth,count * 183 + Math.max(count - 1,0) * gap + 48) + "px"; } else { board.style.width = ""; }
+      var svg = byId("connections"), rect = board.getBoundingClientRect(), width = board.offsetWidth, height = board.offsetHeight;
+      svg.setAttribute("width",String(width)); svg.setAttribute("height",String(height)); svg.setAttribute("viewBox","0 0 " + width + " " + height); svg.replaceChildren();
+      var defs = svgEl("defs");
+      ["muted","active","inactive"].forEach(function (type) {
+        var marker = svgEl("marker",{id:"arrow-" + type,markerWidth:"7",markerHeight:"7",refX:"6",refY:"3.5",orient:"auto",markerUnits:"userSpaceOnUse"});
+        marker.append(svgEl("path",{d:"M 0 1 L 6 3.5 L 0 6",fill:"none",stroke:type === "active" ? "#58906c" : type === "inactive" ? "#bba278" : "#bdccbb","stroke-width":"1.2"})); defs.append(marker);
+      });
+      svg.append(defs);
+      relations.forEach(function (relation,index) {
+        var from = nodeButtons.get(relation.from), to = nodeButtons.get(relation.to); if (!from || !to) { return; }
+        var a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), path, active = relation.from === state.selected || relation.to === state.selected;
+        if (mobile) {
+          var channel = 8 + (index % 3) * 3, y1 = a.top - rect.top + a.height * .60, y2 = b.top - rect.top + b.height * .40, x1 = a.left - rect.left, x2 = b.left - rect.left;
+          path = "M " + x1 + " " + y1 + " C " + channel + " " + y1 + " " + channel + " " + y1 + " " + channel + " " + (y1 + (y2 > y1 ? 10 : -10)) + " L " + channel + " " + (y2 + (y2 > y1 ? -10 : 10)) + " Q " + channel + " " + y2 + " " + x2 + " " + y2;
+        } else if (Math.abs(a.left - b.left) < 20) {
+          var x = Math.max(a.right,b.right) - rect.left + 10 + index % 3 * 4, sy = a.top - rect.top + a.height * .5, ty = b.top - rect.top + b.height * .5;
+          path = "M " + (a.right - rect.left) + " " + sy + " C " + x + " " + sy + " " + x + " " + ty + " " + (b.right - rect.left) + " " + ty;
+        } else {
+          var forward = b.left > a.left, sx = (forward ? a.right : a.left) - rect.left, tx = (forward ? b.left : b.right) - rect.left, ay = a.top - rect.top + a.height * .5, by = b.top - rect.top + b.height * .5;
+          var bend = Math.max(20,Math.abs(tx - sx) * .48); if (!forward) { bend = -bend; }
+          if (Math.abs(a.left - b.left) > a.width + gap + 20) {
+            var direction = forward ? 1 : -1, startLane = sx + direction * 13, endLane = tx - direction * 13, topLane = 7 + index % 3 * 4;
+            path = "M " + sx + " " + ay + " H " + startLane + " V " + topLane + " H " + endLane + " V " + by + " H " + tx;
+          } else {
+            path = "M " + sx + " " + ay + " C " + (sx + bend) + " " + ay + " " + (tx - bend) + " " + by + " " + tx + " " + by;
+          }
+        }
+        var type = relation.active === false ? "inactive" : active ? "active" : "muted";
+        var classes = "connection" + (active ? " active" : "") + (relation.authority === "derived" ? " derived" : "") + (relation.active === false ? " inactive" : "") + (!matching(moduleMap.get(relation.from)) || !matching(moduleMap.get(relation.to)) ? " dimmed" : "");
+        var edge = svgEl("path",{d:path,"class":classes,"marker-end":"url(#arrow-" + type + ")"}); var title = svgEl("title"); title.textContent = moduleMap.get(relation.from).title + " → " + moduleMap.get(relation.to).title + (relation.label ? " · " + relation.label : ""); edge.append(title); svg.append(edge);
+      });
+    }
+    function section(title, count) {
+      var node = el("section","details-section"), heading = el("div","section-heading"); heading.append(el("h3","",title));
+      if (count !== undefined) { heading.append(el("span","",count)); } node.append(heading); return node;
+    }
+    function renderDetails() {
+      var panel = byId("details-panel"); panel.replaceChildren(); var module = moduleMap.get(state.selected);
+      if (!module) {
+        var placeholder = el("div","detail-placeholder"); placeholder.append(el("div","placeholder-mark","↗"),el("h3","","选一个模块"),el("p","","查看它的职责、源码与检查证据。")); panel.append(placeholder); return;
+      }
+      var header = el("div","details-header"), eyebrow = el("div","details-eyebrow"); eyebrow.append(el("span","",layerLabel(module)),badge(module.status));
+      header.append(eyebrow,el("h2","",module.title),el("p","details-summary",module.summary),el("p","detail-id mono",module.id)); panel.append(header);
+      var body = el("div","details-body"), files = fileList(module), sources = section("源码与入口",files.length + " 个文件");
+      (state.expandedFiles ? files : files.slice(0,7)).forEach(function (file) {
+        var row = el("div","file-link"); row.append(el("span","file-icon","↗"));
+        row.append(file.exists === false ? el("span","mono",file.path) : link(file.path,file.url));
+        if (file.exists === false) { row.append(el("span","missing-label","缺失")); } sources.append(row);
+      });
+      if (!files.length) { sources.append(el("p","small-note","尚未绑定源码路径。")); }
+      if (files.length > 7) { var more = el("button","more-button",state.expandedFiles ? "收起文件" : "查看其余 " + (files.length - 7) + " 个文件"); more.type = "button"; more.addEventListener("click",function () { state.expandedFiles = !state.expandedFiles; renderDetails(); }); sources.append(more); }
+      if (data.source && data.source.dirty) { sources.append(el("p","details-note","工作区含未提交修改；源码链接指向最近一次提交。")); }
+      if (files.some(function (file) { return file.exists !== false && !safeUrl(file.url); })) { sources.append(el("p","small-note",data.source && data.source.revision ? "尚未进入当前提交的文件仅显示路径，提交发布后才有源码链接。" : "源码尚未绑定 Git 提交；这些路径用于本地定位。")); }
+      body.append(sources);
+      var items = moduleChecks(module), validation = section("检查证据",items.length ? items.length + " 项检查" : "未声明检查");
+      if (!items.length) { validation.append(el("p","small-note","尚未声明检查。源码存在不代表功能已经验证。")); }
+      items.forEach(function (check) {
+        var item = el("div","check-item"), row = el("div","check-row"); row.append(el("span","check-name",check.label || check.id),badge(check.status)); item.append(row);
+        var meta = [];
+        if (check.observed_at) { meta.push(formatTime(check.observed_at)); }
+        if (typeof check.exit_code === "number") { meta.push("退出 " + check.exit_code); }
+        if (typeof check.duration_ms === "number") { meta.push((check.duration_ms / 1000).toFixed(2) + " 秒"); }
+        if (meta.length) { item.append(el("p","check-meta",meta.join(" · "))); }
+        if (check.observed_status && statusOf(check.status) === "stale") { item.append(el("p","check-reason","上次结果：" + labels[statusOf(check.observed_status)] + "；当前需要复验。")); }
+        if (check.reason && check.reason !== "command_completed") { item.append(el("p","check-reason",readableReason(check.reason))); }
+        if (check.command || check.output_excerpt) {
+          var detail = el("details","check-disclosure"); detail.append(el("summary","","查看命令与输出"));
+          var output = (Array.isArray(check.command) ? check.command.join(" ") : String(check.command || "")) + (check.output_excerpt ? "\n\n" + check.output_excerpt : "");
+          detail.append(el("pre","mono",output)); item.append(detail);
+        } validation.append(item);
+      }); body.append(validation);
+      var connections = section("上下游关系");
+      [["上游输入","to","from"],["下游使用","from","to"]].forEach(function (direction) {
+        var relevant = relations.filter(function (relation) { return relation[direction[1]] === module.id; }), group = el("div","relation-group"); group.append(el("p","relation-heading",direction[0]));
+        if (!relevant.length) { group.append(el("p","small-note","暂无声明关系")); }
+        relevant.forEach(function (relation) {
+          var other = moduleMap.get(relation[direction[2]]), button = el("button","relation-button" + (relation.active === false ? " relation-disabled" : "")); button.type = "button";
+          button.append(el("strong","",other.title),el("span","",relation.active === false ? "待确认" : relation.label || (relation.authority === "derived" ? "代码关系" : "声明关系")));
+          button.addEventListener("click",function () { selectModule(other.id); }); group.append(button);
+          var evidence = el("details","check-disclosure"); evidence.append(el("summary","",relation.authority === "derived" ? "依据 · 代码结构" : "依据 · 项目声明"));
+          (relation.evidence || []).forEach(function (entry) {
+            var file = typeof entry === "string" ? {path:entry} : entry, row = el("div","file-link");
+            row.append(file.exists === false ? el("span","mono",file.path + " · 当前缺失") : link(file.path,file.url)); evidence.append(row);
+          });
+          if (!(relation.evidence || []).length) { evidence.append(el("p","small-note","未附单独的来源路径。")); }
+          if (relation.active === false) { evidence.append(el("p","details-note",readableReason(relation.reason) || "关系需要确认，暂不用于影响推演。")); }
+          group.append(evidence);
+        }); connections.append(group);
+      }); body.append(connections);
+      var context = section("职责边界");
+      if (module.area) { context.append(el("p","area-note",module.area + " · " + (areaLabels[module.area_status] || module.area_status || "未核验"))); }
+      context.append(el("p","small-note","模块职责与业务关系由项目声明；源码结构与检查结果由构建时核验。"));
+      if (Array.isArray(module.reasons) && module.reasons.length) { var list = el("ul","reasons"); module.reasons.forEach(function (reason) { list.append(el("li","",readableReason(reason))); }); context.append(list); }
+      var action = el("button","full-button","查看这个模块的变更影响 →"); action.type = "button"; action.style.marginTop = "13px"; action.addEventListener("click",function () {
+        byId("changed-paths").value = (module.paths || files.map(function (file) { return file.path; })).join("\n"); setImpactMode("manual"); setView("impact");
+        if (window.innerWidth < 850) { byId("panel-impact").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth",block:"start"}); }
+      }); context.append(action); body.append(context); panel.append(body);
+    }
+    function changePaths() {
+      if (state.impactMode === "manual") { return byId("changed-paths").value.split(/\r?\n/).map(normalizedPath).filter(Boolean); }
+      return ((data.changes || {}).files || []).map(function (file) { return normalizedPath(typeof file === "string" ? file : file.path); }).filter(Boolean);
+    }
+    function setImpactMode(mode, update) {
+      state.impactMode = mode; byId("impact-actual").setAttribute("aria-pressed",String(mode === "actual")); byId("impact-manual").setAttribute("aria-pressed",String(mode === "manual"));
+      byId("actual-changes").hidden = mode !== "actual"; byId("manual-changes").hidden = mode !== "manual"; renderImpact();
+      if (update !== false) { updateHash(); }
+    }
+    function renderImpact() {
+      var result = byId("impact-result"); result.replaceChildren();
+      var paths = Array.from(new Set(changePaths())), direct = new Set(), affected = new Set(), unmapped = [];
+      paths.forEach(function (path) {
+        var found = modules.filter(function (module) { return moduleOwns(module,path); });
+        if (!found.length) { unmapped.push(path); } found.forEach(function (module) { direct.add(module.id); affected.add(module.id); });
+      });
+      var queue = Array.from(direct);
+      while (queue.length) {
+        var current = queue.shift();
+        relations.forEach(function (relation) { if (relation.active !== false && relation.from === current && !affected.has(relation.to)) { affected.add(relation.to); queue.push(relation.to); } });
+      }
+      var changes = data.changes || {};
+      if (state.impactMode === "actual" && !changes.available) { result.append(el("div","impact-empty","当前没有可用的 Git 比较结果。可以用“假设路径”探索影响。")); return; }
+      if (!paths.length) { result.append(el("div","impact-empty",state.impactMode === "manual" ? "输入文件路径，查看直接关联模块与下游范围。" : "与比较基线相比，没有文件变更。")); return; }
+      var summary = el("div","impact-summary");
+      [[direct.size,"直接关联"],[affected.size - direct.size,"下游候选"],[unmapped.length,"未映射路径"]].forEach(function (entry) { var item = el("span"); item.append(el("strong","",entry[0]),document.createTextNode(entry[1])); summary.append(item); }); result.append(summary);
+      result.append(el("p","small-note",state.impactMode === "manual" ? "假设影响范围 · 按当前有效关系推演，不代表这些文件已改变或测试已执行。" : "变更路径来自 Git；下游范围按当前有效关系推演，不代表已完成复验。"));
+      var columns = el("div","impact-columns"); columns.style.marginTop = "18px"; var left = el("section","impact-column"); left.append(el("h3","","需要关注的模块"));
+      var ordered = modules.filter(function (m) { return affected.has(m.id); }).sort(function (a,b) { return Number(direct.has(b.id)) - Number(direct.has(a.id)); });
+      ordered.forEach(function (module) {
+        var button = el("button","impact-module" + (direct.has(module.id) ? " direct" : "")); button.type = "button"; var text = el("span"); text.append(el("strong","",module.title),el("small","",direct.has(module.id) ? "文件直接关联" : "下游影响候选")); button.append(text,el("span","arrow","↗")); button.addEventListener("click",function () { selectModule(module.id); }); left.append(button);
+      });
+      if (!ordered.length) { left.append(el("p","small-note","路径尚未映射到任何已声明模块。")); }
+      var right = el("section","impact-column"); right.append(el("h3","","建议重新检查")); var relevantChecks = new Map();
+      ordered.forEach(function (module) { moduleChecks(module).forEach(function (check) { relevantChecks.set(check.id,check); }); });
+      relevantChecks.forEach(function (check) { var row = el("div","impact-check"); row.append(el("span","",check.label || check.id),badge(check.status)); right.append(row); });
+      if (!relevantChecks.size) { right.append(el("p","small-note","这些模块尚未声明检查，需先明确检查入口。")); }
+      else { right.append(el("p","small-note","标签是构建时的已有证据，点击模块可查看命令。")); }
+      columns.append(left,right); result.append(columns);
+      if (unmapped.length) { var detail = el("details","unmapped"); detail.append(el("summary","",unmapped.length + " 条路径未映射，不推断其影响")); var list = el("ul"); unmapped.forEach(function (path) { list.append(el("li","mono",path)); }); detail.append(list); result.append(detail); }
+    }
+    function prepareChanges() {
+      var changes = data.changes || {}, list = byId("changed-files"); list.replaceChildren();
+      byId("change-baseline").textContent = changes.base ? "比较基线 · " + changes.base : "当前变更";
+      (changes.files || []).forEach(function (file) { list.append(el("li","",typeof file === "string" ? file : file.path)); });
+      byId("change-unavailable").hidden = Boolean(changes.available);
+      byId("change-unavailable").textContent = readableReason(changes.reason) || "构建时未提供 Git 比较结果。";
+      if (changes.available && !(changes.files || []).length) { list.append(el("li","","没有变更文件")); }
+    }
+    function nativeEdgeKey(edge) { return edge.key || JSON.stringify([edge.from,edge.relation,edge.to,edge.provenance,edge.scope || null]); }
+    function nodeIdentity(node) {
+      var identity = String(node.id || "").split(":",1)[0];
+      return ["code","mem","spec"].includes(identity) ? identity : "other";
+    }
+    function nativeNodeTitle(node) {
+      if (!node) { return "未找到节点"; }
+      if (node.kind === "file" && node.path) { return node.path.split("/").pop(); }
+      return node.name || node.id;
+    }
+    function nativeKindLabel(node) { return {file:"文件",symbol:"符号",mem:"项目记忆",spec:"规范与需求",code:"代码引用"}[node.kind] || node.kind || "节点"; }
+    function authorityLabel(value) { return value === "asserted" ? "项目声明" : value === "derived" ? "代码派生" : value || "未注明"; }
+    function identityPill(node) { var identity = nodeIdentity(node); return el("span","identity-pill " + identity,identity); }
+    function pretty(value) { return typeof value === "string" ? value : JSON.stringify(value === undefined ? null : value,null,2); }
+    function keyValues(entries) {
+      var list = el("dl","detail-kv"); entries.forEach(function (entry) { if (entry[1] !== undefined && entry[1] !== null && entry[1] !== "") { var row = el("div"); row.append(el("dt","",entry[0]),el("dd","",entry[1])); list.append(row); } }); return list;
+    }
+    function detailHeader(title, subtitle, identity, authority) {
+      var header = el("div","details-header"), eyebrow = el("div","details-eyebrow"); eyebrow.append(el("span","",subtitle));
+      header.append(eyebrow,el("h2","",title));
+      if (identity) { header.append(el("p","detail-id mono",identity)); }
+      if (authority) { var tags = el("div","native-detail-tags"); tags.append(el("span","authority-pill " + authority,authorityLabel(authority))); header.append(tags); }
+      return header;
+    }
+    function activeNativeNodes() { return nativeState.scope === "full" ? nativeNodes : selectedNativeNodes; }
+    function activeNativeEdges() { return nativeState.scope === "full" ? nativeEdges : selectedNativeEdges; }
+    function setNativeScope(scope) {
+      nativeState.scope = scope; nativeState.groupLimit = 8; nativeState.edgeLimit = 12; nativeState.detail = "overview"; nativeState.node = null; nativeState.group = null; nativeState.edge = null; expandedGroups.clear(); nativeRelationLimits.clear();
+      prepareNative(); renderNative(); renderNativeDetails(); byId("view-counter").textContent = activeNativeNodes().length + (scope === "full" ? " 个完整节点" : " 个预算节点"); updateHash();
+    }
+    function prepareNative() {
+      nativeGroups = []; nativeGroupMap.clear(); nodeGroupMap.clear(); aggregateEdges = []; aggregateMap.clear();
+      activeNativeNodes().forEach(function (node) {
+        var areas = (node.area_ids || []).filter(function (id) { return Object.prototype.hasOwnProperty.call(nativeAreas,id); }).slice().sort();
+        var identity = nodeIdentity(node), id, label, kind, purpose, area;
+        if (areas.length) {
+          id = areas[0]; area = nativeAreas[id]; label = area.title || area.name || id.replace(/^area:/,"").replace(/-/g," ");
+          kind = "职责区域"; purpose = area.purpose || "已有 Area 声明";
+        } else if (node.path || identity === "code") {
+          var path = node.path || String(node.id).replace(/^code:\/\//,"").split("#",1)[0], slash = path.indexOf("/");
+          var directory = slash < 0 ? "." : path.slice(0,slash); id = "dir:" + directory; label = directory === "." ? "仓库根目录" : directory + "/";
+          kind = "目录"; purpose = "仅作展示分组，不推断业务职责。";
+        } else {
+          id = "identity:" + identity; label = identity === "mem" ? "项目记忆" : identity === "spec" ? "规范与需求" : "其他原生节点";
+          kind = "身份"; purpose = "按原生地址归组，保留每个节点的独立身份。";
+        }
+        if (!nativeGroupMap.has(id)) { var group = {id:id,label:label,kind:kind,purpose:purpose,area:area,nodes:[]}; nativeGroups.push(group); nativeGroupMap.set(id,group); }
+        nativeGroupMap.get(id).nodes.push(node); nodeGroupMap.set(node.id,id);
+      });
+      activeNativeEdges().forEach(function (edge) {
+        var from = nodeGroupMap.get(edge.from), to = nodeGroupMap.get(edge.to); if (!from || !to) { return; }
+        var key = JSON.stringify([from,to,edge.provenance || "unknown"]);
+        if (!aggregateMap.has(key)) { var aggregate = {key:key,from:from,to:to,provenance:edge.provenance,edges:[]}; aggregateMap.set(key,aggregate); aggregateEdges.push(aggregate); }
+        aggregateMap.get(key).edges.push(edge);
+      });
+      nativeGroups.sort(function (a,b) { return Number(b.kind === "职责区域") - Number(a.kind === "职责区域") || a.id.localeCompare(b.id); });
+    }
+    function nativeMatching(node) {
+      var text = [node.id,node.name,node.path,node.kind].concat(node.area_ids || []).join(" ").toLocaleLowerCase();
+      return (nativeState.identity === "all" || nodeIdentity(node) === nativeState.identity) && (!nativeState.query || text.includes(nativeState.query.toLocaleLowerCase()));
+    }
+    function nativeAction(kind, id, scroll) {
+      if (state.view !== "native") { setView("native",false); }
+      nativeState.detail = kind;
+      if (kind === "node") { nativeState.node = id; nativeRelationLimits.clear(); }
+      if (kind === "group") { nativeState.group = id; }
+      if (kind === "edge") { nativeState.edge = id; }
+      updateNativeSelection(); renderNativeDetails(); updateHash();
+      if (scroll !== false && window.innerWidth < 850) { byId("details-panel").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth",block:"start"}); }
+    }
+    function nativeNodeButton(node) {
+      var button = el("button","native-node-button"); button.type = "button"; button.dataset.nativeNode = node.id;
+      button.setAttribute("aria-label",nativeNodeTitle(node) + "，" + node.id + "，查看原生节点");
+      var copy = el("span","native-node-copy"); copy.append(el("strong","",nativeNodeTitle(node)),el("small","mono",node.id));
+      button.append(identityPill(node),copy,el("span",nativeState.scope === "full" && selectedNativeIds.has(node.id) ? "focus-marker" : "native-node-arrow",nativeState.scope === "full" && selectedNativeIds.has(node.id) ? mapSelection.mode === "focus" ? "聚焦" : "选集" : "↗")); button.addEventListener("click",function () { nativeAction("node",node.id); }); return button;
+    }
+    function renderNative() {
+      var strip = byId("native-selection"); strip.replaceChildren(); strip.hidden = !nativePresent;
+      var full = nativeState.scope === "full", currentNodes = activeNativeNodes(), currentEdges = activeNativeEdges(), mode = full ? "完整图谱" : mapSelection.mode === "focus" ? "聚焦视图" : "全局视图", copy = el("div","selection-copy");
+      copy.append(el("p","selection-title",full ? "完整当前 Map · " + (mapSelection.mode === "focus" ? "原聚焦查询：" + (mapSelection.query || "未记录") : "分组折叠浏览") : (mapSelection.mode === "focus" ? "构建时查询 · " + (mapSelection.query || "未记录") : "Map 原生 global 选择") + (mapSelection.budget_tokens ? " · 预算 " + mapSelection.budget_tokens + " tokens" : "")));
+      copy.append(el("p","selection-note",full ? (selectedNativeEdges.length === 0 && nativeEdges.length ? "预算选集未含连线，当前展示完整 Map，可切回预算选择。" : "此模式独立于预算选集，不重新排名。") + "完整 " + nativeNodes.length + " 个节点 / " + nativeEdges.length + " 条关系，按可见分组绘图。" : "本页 " + selectedNativeNodes.length + " / " + nativeNodes.length + " 个节点，" + selectedNativeEdges.length + " / " + nativeEdges.length + " 条关系。查找只过滤本页选择，不重新排名。"));
+      strip.append(el("span","selection-mode",mode),copy);
+      byId("native-scope-selected").setAttribute("aria-pressed",String(!full)); byId("native-scope-full").setAttribute("aria-pressed",String(full));
+      byId("native-scope-note").textContent = full ? "已显示完整关系图 · 按分组逐步展开" : selectedNativeEdges.length ? "沿用构建时的原生选择" : "预算未选入边 · 点右侧切换看真实连线";
+      byId("native-search").placeholder = full ? "查找完整图谱中的节点、路径或 ID…" : "查找本页节点、路径或 ID…";
+      byId("native-search").setAttribute("aria-label",full ? "查找完整图谱节点" : "查找本页已选择的图谱节点");
+      var container = byId("native-groups"), empty = byId("native-empty"); container.replaceChildren(); visibleGroupElements.clear();
+      var matchedNodes = currentNodes.filter(nativeMatching), matchedIds = new Set(matchedNodes.map(function (node) { return node.id; }));
+      var groups = nativeGroups.filter(function (group) { return group.nodes.some(nativeMatching); }), visible = groups.slice(0,nativeState.groupLimit);
+      var filteredEdges = currentEdges.filter(function (edge) { return matchedIds.has(edge.from) && matchedIds.has(edge.to); });
+      byId("native-search-result").textContent = "显示 " + visible.length + " / " + groups.length + " 个分组" + (nativeState.query || nativeState.identity !== "all" ? " · 匹配 " + matchedNodes.length + " / " + currentNodes.length + " 个节点" : "") + " · 目录只作展示；跨区域节点完整归属见详情。";
+      visible.forEach(function (group) {
+        var card = el("section","map-group"); card.dataset.nativeGroup = group.id;
+        var members = group.nodes.filter(nativeMatching), header = el("button","map-group-select"); header.type = "button";
+        var top = el("div","map-group-top"), picked = members.filter(function (node) { return selectedNativeIds.has(node.id); }).length; top.append(el("span","group-kind",group.kind + (group.area ? " · " + (areaLabels[group.area.state] || group.area.state || "待确认") : "")),el("span","group-count",members.length + (members.length !== group.nodes.length ? " / " + group.nodes.length : "") + " 节点" + (full && picked ? " · 选集 " + picked : "")));
+        header.append(top,el("h3","",group.label),el("p","group-purpose",group.purpose)); header.addEventListener("click",function () { nativeAction("group",group.id); }); card.append(header);
+        var list = el("div","native-node-list"), limit = expandedGroups.get(group.id) || 2; members.slice(0,limit).forEach(function (node) { list.append(nativeNodeButton(node)); }); card.append(list);
+        var footer = el("div","map-group-footer"), toggle = el("button","map-group-toggle",members.length <= 2 ? "查看分组详情" : limit >= members.length ? "收起节点" : "展开节点 · 还有 " + Math.max(members.length - limit,0)); toggle.type = "button";
+        toggle.setAttribute("aria-expanded",String(limit > 2));
+        toggle.addEventListener("click",function () {
+          if (members.length <= 2) { nativeAction("group",group.id); return; }
+          expandedGroups.set(group.id,limit >= members.length ? 2 : Math.min(limit + 24,members.length)); renderNative();
+          var current = visibleGroupElements.get(group.id); if (current) { current.querySelector(".map-group-toggle").focus(); }
+        });
+        var internal = filteredEdges.filter(function (edge) { return nodeGroupMap.get(edge.from) === group.id && nodeGroupMap.get(edge.to) === group.id; }).length;
+        footer.append(toggle,el("span","",internal + " 条组内关系")); card.append(footer); container.append(card); visibleGroupElements.set(group.id,card);
+      });
+      empty.hidden = visible.length > 0; empty.replaceChildren();
+      if (!visible.length) {
+        empty.append(el("h3","",nativePresent ? "当前选择没有匹配节点" : "需要重新生成原生图谱"),el("p","",nativePresent ? "清除筛选，或使用不同的 --focus / --budget 重新构建视图。" : "此页面数据尚未包含 Map 原生节点。请使用当前构建器重新生成。"));
+      }
+      var more = byId("native-more"); more.replaceChildren();
+      if (groups.length > visible.length) { var button = el("button","outline-button","继续展开 " + (groups.length - visible.length) + " 个分组"); button.type = "button"; button.addEventListener("click",function () { nativeState.groupLimit += 8; renderNative(); }); more.append(button); }
+      renderNativeEdgeList(matchedIds); updateNativeSelection(); scheduleNativeEdges();
+    }
+    function visibleAggregates() {
+      return aggregateEdges.map(function (aggregate) {
+        return {key:aggregate.key,from:aggregate.from,to:aggregate.to,provenance:aggregate.provenance,edges:aggregate.edges.filter(function (edge) { return nativeMatching(nativeNodeMap.get(edge.from)) && nativeMatching(nativeNodeMap.get(edge.to)); })};
+      }).filter(function (aggregate) { return aggregate.edges.length > 0; });
+    }
+    function renderNativeEdgeList() {
+      var container = byId("native-edge-list"); container.replaceChildren(); var edges = visibleAggregates();
+      var heading = el("div","edge-list-title"); heading.append(el("span","",nativeState.scope === "full" ? "完整图谱中的真实关系" : "选择中的真实关系"));
+      var all = el("button","more-button","逐项查看全部关系 · " + nativeEdges.length); all.type = "button"; all.addEventListener("click",function () { nativeAction("all-edges",null); }); heading.append(all); container.append(heading);
+      var chips = el("div","edge-chips");
+      edges.slice(0,nativeState.edgeLimit).forEach(function (aggregate) {
+        var from = nativeGroupMap.get(aggregate.from), to = nativeGroupMap.get(aggregate.to), button = el("button","edge-chip"); button.type = "button"; button.dataset.nativeEdge = aggregate.key;
+        button.textContent = (from.id === to.id ? from.label + " · 组内" : from.label + " → " + to.label) + " · " + aggregate.edges.length + " 条";
+        button.addEventListener("click",function () { nativeAction("edge",aggregate.key); }); chips.append(button);
+      }); container.append(chips);
+      if (edges.length > nativeState.edgeLimit) { var more = el("button","more-button","展开其余 " + (edges.length - nativeState.edgeLimit) + " 组关系"); more.type = "button"; more.addEventListener("click",function () { nativeState.edgeLimit += 24; renderNativeEdgeList(); updateNativeSelection(); }); container.append(more); }
+      if (!edges.length) { container.append(el("p","small-note",activeNativeEdges().length ? "当前筛选未保留两端都可见的关系。清除筛选可恢复当前范围的连线。" : nativeState.scope === "full" ? "当前完整 Map 中没有原生关系。" : "当前预算没有选入关系；这不等于项目没有连接。点击“查看完整关系”即可切换到完整的分组关系图。")); }
+      if (nativeState.scope !== "full" && nativeEdges.length > selectedNativeEdges.length) { container.append(el("p","small-note","预算选择之外还有 " + (nativeEdges.length - selectedNativeEdges.length) + " 条原生关系；预算图未补画或推断。")); }
+    }
+    function updateNativeSelection() {
+      var selectedGroup = nativeState.detail === "group" ? nativeState.group : nativeState.detail === "node" ? nodeGroupMap.get(nativeState.node) : null;
+      visibleGroupElements.forEach(function (card,id) { card.classList.toggle("selected",id === selectedGroup); card.querySelector(".map-group-select").setAttribute("aria-pressed",String(id === selectedGroup)); });
+      document.querySelectorAll("[data-native-node]").forEach(function (button) { var active = nativeState.detail === "node" && button.dataset.nativeNode === nativeState.node; button.classList.toggle("selected",active); button.setAttribute("aria-pressed",String(active)); });
+      document.querySelectorAll("[data-native-edge]").forEach(function (button) { button.classList.toggle("selected",nativeState.detail === "edge" && button.dataset.nativeEdge === nativeState.edge); }); scheduleNativeEdges();
+    }
+    function scheduleNativeEdges() { if (nativeEdgeFrame) { cancelAnimationFrame(nativeEdgeFrame); } nativeEdgeFrame = requestAnimationFrame(drawNativeEdges); }
+    function drawNativeEdges() {
+      nativeEdgeFrame = null; if (byId("panel-native").hidden) { return; }
+      var board = byId("native-board"), svg = byId("native-connections"), rect = board.getBoundingClientRect(), width = board.offsetWidth, height = board.offsetHeight;
+      svg.setAttribute("width",String(width)); svg.setAttribute("height",String(height)); svg.setAttribute("viewBox","0 0 " + width + " " + height); svg.replaceChildren();
+      var defs = svgEl("defs"), marker = svgEl("marker",{id:"native-arrow",markerWidth:"7",markerHeight:"7",refX:"6",refY:"3.5",orient:"auto",markerUnits:"userSpaceOnUse"}); marker.append(svgEl("path",{d:"M0 1L6 3.5L0 6",fill:"none",stroke:"#9bb18c","stroke-width":"1.2"})); defs.append(marker); svg.append(defs);
+      var mobile = window.matchMedia("(max-width:560px)").matches;
+      visibleAggregates().filter(function (aggregate) { return aggregate.from !== aggregate.to && visibleGroupElements.has(aggregate.from) && visibleGroupElements.has(aggregate.to); }).forEach(function (aggregate,index) {
+        var a = visibleGroupElements.get(aggregate.from).getBoundingClientRect(), b = visibleGroupElements.get(aggregate.to).getBoundingClientRect();
+        var ay = a.top - rect.top + 32, by = b.top - rect.top + 32, sx, tx, path, lx, ly;
+        if (mobile || Math.abs(a.left - b.left) < 20) {
+          var leftSide = mobile || a.left - rect.left < width / 2, lane = leftSide ? 12 + index % 3 * 3 : width - 12 - index % 3 * 3;
+          sx = (leftSide ? a.left : a.right) - rect.left; tx = (leftSide ? b.left : b.right) - rect.left;
+          path = "M" + sx + " " + ay + "H" + lane + "V" + by + "H" + tx; lx = lane; ly = (ay + by) / 2;
+        } else {
+          var forward = b.left > a.left; sx = (forward ? a.right : a.left) - rect.left; tx = (forward ? b.left : b.right) - rect.left;
+          var mid = (sx + tx) / 2 + (index % 3 - 1) * 3; path = "M" + sx + " " + ay + "H" + mid + "V" + by + "H" + tx; lx = mid; ly = (ay + by) / 2;
+        }
+        var group = svgEl("g",{"class":"native-edge-group",tabindex:"0",role:"button","aria-label":nativeGroupMap.get(aggregate.from).label + " 到 " + nativeGroupMap.get(aggregate.to).label + "，" + aggregate.edges.length + " 条原生关系，查看依据"});
+        var selectedGroup = nativeState.detail === "group" ? nativeState.group : nativeState.detail === "node" ? nodeGroupMap.get(nativeState.node) : null;
+        var active = nativeState.detail === "edge" && nativeState.edge === aggregate.key || selectedGroup && (aggregate.from === selectedGroup || aggregate.to === selectedGroup), classes = "native-connection" + (aggregate.provenance === "derived" ? " derived" : "") + (active ? " selected" : "");
+        group.append(svgEl("path",{d:path,"class":classes,"marker-end":"url(#native-arrow)"}),svgEl("path",{d:path,"class":"native-edge-hit"}));
+        group.append(svgEl("rect",{x:lx - 10,y:ly - 7,width:"20",height:"14",rx:"4","class":"native-edge-label-bg"})); var text = svgEl("text",{x:lx,y:ly,"class":"native-edge-count"}); text.textContent = aggregate.edges.length; group.append(text);
+        var activate = function () { nativeAction("edge",aggregate.key); }; group.addEventListener("click",activate); group.addEventListener("keydown",function (event) { if (["Enter"," "].includes(event.key)) { event.preventDefault(); activate(); } }); svg.append(group);
+      });
+    }
+    function rawDetails(title,value) { var details = el("details","check-disclosure"); details.append(el("summary","",title),el("pre","native-raw mono",pretty(value))); return details; }
+    function appendNativeEdges(sectionNode, edges, currentId, limitKey, initialLimit) {
+      var limit = nativeRelationLimits.get(limitKey) || initialLimit || 12;
+      edges.slice(0,limit).forEach(function (edge) {
+        var otherId = currentId ? edge.from === currentId ? edge.to : edge.from : edge.to, other = nativeNodeMap.get(otherId);
+        var row = el("div","native-relation"), button = el("button","relation-button"); button.type = "button";
+        button.append(el("strong","",other ? nativeNodeTitle(other) : otherId),el("span","",edge.relation || "关系"));
+        if (other) { button.addEventListener("click",function () { nativeAction("node",otherId); }); } else { button.disabled = true; }
+        row.append(button,el("p","native-relation-id mono",edge.from + " → " + edge.to),el("p","native-relation-meta",authorityLabel(edge.provenance) + (edge.scope ? " · " + edge.scope : " · 无区域限定") + (!selectedEdgeKeys || selectedEdgeKeys.has(nativeEdgeKey(edge)) ? "" : " · 本页选择之外")));
+        row.append(rawDetails("原始关系与依据",edge)); sectionNode.append(row);
+      });
+      if (edges.length > limit) { var more = el("button","section-action","继续显示 " + (edges.length - limit) + " 条关系"); more.type = "button"; more.addEventListener("click",function () { nativeRelationLimits.set(limitKey,limit + 24); if (state.view === "evolution") { renderEvolutionDetails(); } else { renderNativeDetails(); } }); sectionNode.append(more); }
+    }
+    function renderNativeNodeDetails(node, options) {
+      options = options || {}; var panel = byId("details-panel"); panel.replaceChildren();
+      panel.append(detailHeader(nativeNodeTitle(node),(options.removed ? "基线中已移除 · " : "") + nativeKindLabel(node),node.id,node.authority));
+      var body = el("div","details-body native-group-detail"), sourceSection = section("原生身份与来源");
+      sourceSection.append(keyValues([["身份",nodeIdentity(node) + "://"],["类型",node.kind],["归属",(node.area_ids || []).join("、")],["路径",node.path]]));
+      if (node.path) {
+        var url = safeUrl(node.url); sourceSection.append(url ? link(options.removed ? "打开基线源码 ↗" : "打开提交中的源码 ↗",url) : el("p","small-note","当前没有可用的提交链接；保留原始路径供本地定位。"));
+        if (node.exists === false) { sourceSection.append(el("p","context-alert","此代码引用未在对应源码快照中找到；保留其声明身份，不推断文件存在。")); }
+        else { sourceSection.append(el("p","small-note","文件与符号来自源码结构；存在不代表检查通过。")); }
+      }
+      if (!options.removed && !selectedNativeIds.has(node.id)) { sourceSection.append(el("p","context-alert","此节点位于本页预算选择之外。详情来自已加载的完整 Map，主图未因此重新排名。")); }
+      if (options.removed) { sourceSection.append(el("p","snapshot-note","这是基线快照中的节点，已不属于当前图谱；链接固定到基线修订。")); }
+      else if (data.source && data.source.dirty && node.url) { sourceSection.append(el("p","small-note","工作区含未提交修改；仓库链接仍指向 HEAD 基线。")); }
+      body.append(sourceSection);
+      if (!options.removed) {
+        [["指向此节点","to"],["此节点指向","from"]].forEach(function (direction) {
+          var edges = nativeEdges.filter(function (edge) { return edge[direction[1]] === node.id; }), group = section(direction[0],edges.length + " 条直接关系");
+          group.append(el("p","small-note","方向沿用原生关系；imports、defines 等含义以关系名为准。"));
+          if (edges.length) { appendNativeEdges(group,edges,node.id,node.id + ":" + direction[1]); } else { group.append(el("p","small-note","完整当前 Map 中没有这类直接关系。")); } body.append(group);
+        });
+      }
+      if ((node.area_ids || []).length) {
+        var areas = section(options.removed ? "基线中的职责区域" : "职责区域"); node.area_ids.forEach(function (id) {
+          var area = nativeAreas[id];
+          if (options.removed) { var old = ((evolution.areas || {}).removed || []).find(function (item) { return item.id === id; }), changed = ((evolution.areas || {}).changed || []).find(function (item) { return item.id === id; }); area = old || changed && changed.before || area; }
+          areas.append(el("p","node-context",id + " · " + (area ? areaLabels[area.state] || area.state : "未提供区域详情"))); if (area && area.purpose) { areas.append(el("p","small-note",area.purpose)); }
+        }); body.append(areas);
+      }
+      var original = section("节点记录"); original.append(rawDetails("查看原始节点字段",node)); body.append(original);
+      if (options.change) { if (options.change.change_basis === "containing_source_file") { var basis = section("变化依据"); basis.append(el("p","small-note","检测到所属文件内容指纹变化。符号自身是否修改，仍需查看源码差异。")); body.append(basis); } body.append(snapshotChanges(options.change)); } panel.append(body);
+    }
+    function renderNativeDetails() {
+      var panel = byId("details-panel"); panel.replaceChildren();
+      if (nativeState.detail === "node" && nativeNodeMap.has(nativeState.node)) { renderNativeNodeDetails(nativeNodeMap.get(nativeState.node)); return; }
+      if (nativeState.detail === "group" && nativeGroupMap.has(nativeState.group)) {
+        var group = nativeGroupMap.get(nativeState.group); panel.append(detailHeader(group.label,group.kind,group.id,group.area ? "asserted" : null)); var body = el("div","details-body native-group-detail");
+        var overview = section("分组说明",group.nodes.length + " 个当前范围节点"); overview.append(el("p","node-context",group.purpose));
+        if (group.area) { overview.append(keyValues([["区域状态",areaLabels[group.area.state] || group.area.state],["后继区域",group.area.superseded_by]])); if (group.area.reason) { overview.append(el("p","context-alert",group.area.reason)); } overview.append(rawDetails("锚点与下一步阅读",{anchors:group.area.anchors,read_next:group.area.read_next})); }
+        else { overview.append(el("p","small-note","这是浏览器展示分组，不增加 Area 声明，也不改变原生图谱。")); } body.append(overview);
+        var members = section("本页中的节点"); group.nodes.slice(0,24).forEach(function (node) { members.append(nativeNodeButton(node)); }); if (group.nodes.length > 24) { members.append(el("p","small-note","其余 " + (group.nodes.length - 24) + " 个节点可在主图“展开节点”中查看。")); } body.append(members);
+        var edges = activeNativeEdges().filter(function (edge) { return nodeGroupMap.get(edge.from) === group.id || nodeGroupMap.get(edge.to) === group.id; }), connections = section(nativeState.scope === "full" ? "完整范围中的关系" : "选择内的关系",edges.length + " 条");
+        if (edges.length) { appendNativeEdges(connections,edges,null,"group:" + group.id); } else { connections.append(el("p","small-note",nativeState.scope === "full" ? "完整 Map 中没有关联此分组的关系。" : "当前预算未选入这个分组的关系。节点详情可查看完整 Map 的直接关系。")); } body.append(connections); panel.append(body); return;
+      }
+      if (nativeState.detail === "edge" && aggregateMap.has(nativeState.edge)) {
+        var aggregate = aggregateMap.get(nativeState.edge), from = nativeGroupMap.get(aggregate.from), to = nativeGroupMap.get(aggregate.to);
+        panel.append(detailHeader(from.id === to.id ? from.label + " · 组内关系" : from.label + " → " + to.label,"真实关系聚合",null,aggregate.provenance));
+        var edges = aggregate.edges.filter(function (edge) { return nativeMatching(nativeNodeMap.get(edge.from)) && nativeMatching(nativeNodeMap.get(edge.to)); });
+        var evidence = section("原生关系",edges.length + " 条"); evidence.append(el("p","small-note","这里逐项列出聚合连线的原始端点、关系名与来源，不推断额外的依赖。"));
+        if (edges.length !== aggregate.edges.length) { evidence.append(el("p","small-note","当前查找保留 " + edges.length + " / " + aggregate.edges.length + " 条原聚合关系。")); }
+        appendNativeEdges(evidence,edges,null,"aggregate:" + aggregate.key); panel.append(evidence); return;
+      }
+      if (nativeState.detail === "all-edges") {
+        panel.append(detailHeader("完整关系","当前 Map",null,null)); var all = section("原生关系",nativeEdges.length + " 条"); all.append(el("p","small-note","此列表包含预算选择之外的真实关系。浏览列表不会改变主图选择，也不会重新运行排名。")); appendNativeEdges(all,nativeEdges,null,"all-edges",24); panel.append(all); return;
+      }
+      panel.append(detailHeader("从一个节点开始","MAP · 原生图谱",null,null)); var guide = section("如何浏览");
+      guide.append(el("p","node-context","展开分组查看 code、mem、spec 节点；点节点追溯来源，点连线数量查看每条原生关系。"),el("p","details-note",nativeState.scope === "full" ? "当前主图使用完整 Map。节点上的“选集 / 聚焦”标识保留构建时的预算选择；前端没有重新排名。" : "主图使用构建时的 Map global / focus 选择。前端查找只过滤这个选择，不会调用 AI 或重新排名。")); panel.append(guide);
+      var scope = section("当前显示范围"); scope.append(keyValues([["模式",nativeState.scope === "full" ? "完整 Map" : "预算选择"],["节点",activeNativeNodes().length + " / " + nativeNodes.length],["关系",activeNativeEdges().length + " / " + nativeEdges.length],["预算选集",selectedNativeNodes.length + " 节点 / " + selectedNativeEdges.length + " 关系"],["职责区域",Object.keys(nativeAreas).length],["选择方式",mapSelection.mode || "未记录"],["查询",mapSelection.query],["预算",mapSelection.budget_tokens ? mapSelection.budget_tokens + " tokens" : null]]));
+      var open = el("button","full-button","浏览完整 Map 关系 →"); open.type = "button"; open.addEventListener("click",function () { nativeAction("all-edges",null,false); }); scope.append(open); panel.append(scope);
+      var boundary = section("来源边界"); boundary.append(el("p","small-note","code 结构来自当前源码；mem / spec 关系保留项目声明的身份。带 scope 的记忆关系只在对应 Area 当前有效时进入 Map；无 scope 的关系保留原声明。目录分组只帮助阅读。")); panel.append(boundary);
+    }
+    function evolutionReason(reason) {
+      return {base_ref_not_supplied:"构建时没有指定比较基线。请用 --base-ref 指定一个可读取的提交后重新生成。",base_ref_unavailable:"无法解析指定的比较基线。请确认提交或分支仍可读取。",git_root_unavailable:"当前目录没有可用的 Git 仓库，无法建立真实的版本对比。",baseline_objects_unavailable:"本地缺少比较基线的 Git 对象，不能据此认定没有变化。",baseline_input_unavailable:"基线中的 Map 输入无法完整读取，暂时无法比较。",current_snapshot_incomplete:"当前源码快照不完整，暂时无法生成可信的演化对比。"}[reason] || (reason ? readableReason(reason) : "本次构建没有提供演化数据。请指定 --base-ref，保留比较基线后重新生成。");
+    }
+    function changeName(change) { return change === "added" ? "新增" : change === "removed" ? "移除" : "调整"; }
+    function evolutionEntries(category) {
+      var items = [], source = evolution[category] || {}, add = function (change, value) {
+        var record = value, title, subtitle, id;
+        if (category === "nodes") {
+          var node = change === "changed" ? value.after : value; id = node.id; title = nativeNodeTitle(node); subtitle = node.id + (change === "changed" ? " · " + (value.fields || []).map(function (field) { return field === "source_sha256" ? "所属文件内容" : field; }).join("、") : " · " + nativeKindLabel(node));
+        } else if (category === "edges") {
+          id = nativeEdgeKey(value); title = (value.relation || "关系") + " · " + authorityLabel(value.provenance); subtitle = value.from + " → " + value.to;
+        } else if (category === "areas") {
+          id = value.id; var area = change === "changed" ? value.after : value; title = value.id; subtitle = (area && area.purpose) || "职责区域声明";
+          if (change === "changed") { subtitle = (areaLabels[value.before && value.before.state] || value.before && value.before.state || "未绑定") + " → " + (areaLabels[value.after && value.after.state] || value.after && value.after.state || "未绑定") + " · " + subtitle; }
+        } else {
+          record = typeof value === "string" ? {path:value} : value; id = record.path; title = record.path;
+          subtitle = category === "records" ? ({project:"项目入口记录",decision:"架构与决策记录",plan:"计划与进度记录"}[record.kind] || record.kind || "项目记录") : "图谱来源文件变化";
+        }
+        items.push({key:category + ":" + change + ":" + id,category:category,change:change,value:record,title:title,subtitle:subtitle});
+      };
+      if (category === "records") { (Array.isArray(source) ? source : []).forEach(function (record) { add(record.change === "modified" ? "changed" : record.change || "changed",record); }); }
+      else { ["added","removed","changed","modified"].forEach(function (change) { (Array.isArray(source[change]) ? source[change] : []).forEach(function (value) { add(change === "modified" ? "changed" : change,value); }); }); }
+      return items;
+    }
+    function renderEvolution() {
+      var body = byId("evolution-body"); body.replaceChildren();
+      if (!evolution.available) {
+        var empty = el("div","evolution-unavailable"); empty.append(el("div","placeholder-mark","↔"),el("h3","","当前无法比较两个版本"),el("p","",evolutionReason(evolution.reason))); body.append(empty); return;
+      }
+      var compare = el("div","revision-compare"), base = el("div","revision-block"), current = el("div","revision-block");
+      base.append(el("small","","比较基线"),el("strong","",shortRevision(evolution.base_revision))); base.title = evolution.base_revision || "";
+      current.append(el("small","",evolution.dirty || evolution.current_dirty ? "当前工作区 · 含修改" : "当前提交"),el("strong","",shortRevision(evolution.current_revision))); current.title = evolution.current_revision || "";
+      compare.append(base,el("span","revision-arrow","→"),current); body.append(compare);
+      body.append(el("p","evolution-note",evolution.dirty || evolution.current_dirty ? "右侧比较对象包含构建时的未提交内容；显示的修订是其 HEAD 基线。" : "差异来自基线与当前的实际图谱、职责区域与来源文件快照。"));
+      var labels = {nodes:"节点",edges:"关系",areas:"职责区域",files:"文件",records:"项目记录"}, tabs = el("div","evolution-tabs"); tabs.setAttribute("role","group"); tabs.setAttribute("aria-label","演化变化类型");
+      Object.keys(labels).forEach(function (category) {
+        var button = el("button","evolution-category"); button.type = "button"; button.dataset.evolutionCategory = category; button.setAttribute("aria-pressed",String(category === evolutionState.category));
+        button.append(el("strong","",evolutionEntries(category).length),el("span","",labels[category])); button.addEventListener("click",function () { evolutionState.category = category; evolutionState.limit = 40; evolutionState.detail = null; renderEvolution(); renderEvolutionDetails(); updateHash(); }); tabs.append(button);
+      }); body.append(tabs);
+      var heading = el("div","evolution-list-heading"); heading.append(el("h3","",labels[evolutionState.category] + "变化"));
+      var filter = el("select"); filter.id = "evolution-change-filter"; filter.setAttribute("aria-label","按演化变动类型筛选"); [["all","全部变动"],["added","新增"],["removed","移除"],["changed","调整"]].forEach(function (entry) { var option = el("option","",entry[1]); option.value = entry[0]; filter.append(option); }); filter.value = evolutionState.change;
+      filter.addEventListener("change",function () { evolutionState.change = this.value; evolutionState.limit = 40; evolutionState.detail = null; renderEvolution(); renderEvolutionDetails(); updateHash(); }); heading.append(filter); body.append(heading);
+      var all = evolutionEntries(evolutionState.category), entries = all.filter(function (entry) { return evolutionState.change === "all" || entry.change === evolutionState.change; });
+      entries.slice(0,evolutionState.limit).forEach(function (entry) {
+        var row = el("button","evolution-row"); row.type = "button"; row.dataset.evolutionEntry = entry.key; row.setAttribute("aria-pressed",String(entry.key === evolutionState.detail));
+        var copy = el("span","evolution-row-copy"); copy.append(el("strong","",entry.title),el("small","",entry.subtitle)); row.append(el("span","change-mark " + entry.change,changeName(entry.change)),copy,el("span","arrow","↗"));
+        row.addEventListener("click",function () { evolutionState.detail = entry.key; renderEvolutionDetails(); document.querySelectorAll("[data-evolution-entry]").forEach(function (item) { item.setAttribute("aria-pressed",String(item.dataset.evolutionEntry === entry.key)); }); updateHash(); if (window.innerWidth < 850) { byId("details-panel").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth",block:"start"}); } }); body.append(row);
+      });
+      if (!entries.length) { var empty = el("div","empty-state"); empty.append(el("h3","",all.length ? "没有这类变动" : "这两个快照之间没有此类变化"),el("p","",all.length ? "切换到“全部变动”查看其他变化。" : "这一结论仅适用于上方明确的比较范围。")); body.append(empty); }
+      if (entries.length > evolutionState.limit) { var more = el("button","section-action","继续查看 " + (entries.length - evolutionState.limit) + " 条变化"); more.type = "button"; more.addEventListener("click",function () { evolutionState.limit += 40; renderEvolution(); }); body.append(more); }
+    }
+    function snapshotChanges(change) {
+      var group = section("变化字段"), fields = change.fields || Array.from(new Set(Object.keys(change.before || {}).concat(Object.keys(change.after || {})))).filter(function (key) { return JSON.stringify((change.before || {})[key]) !== JSON.stringify((change.after || {})[key]); });
+      fields.forEach(function (field) { var block = el("div","snapshot-field"); block.append(el("strong","",field === "source_sha256" ? "所属文件内容指纹" : field),el("pre","mono","之前\n" + pretty((change.before || {})[field]) + "\n\n现在\n" + pretty((change.after || {})[field]))); group.append(block); }); return group;
+    }
+    function baselineFileUrl(path) {
+      var repo = safeUrl((data.project || {}).repository_url), normalized = normalizedPath(path);
+      return repo && normalized && evolution.base_revision ? repo.replace(/\/$/,"") + "/blob/" + encodeURIComponent(evolution.base_revision) + "/" + normalized.split("/").map(encodeURIComponent).join("/") : null;
+    }
+    function renderEvolutionDetails() {
+      var panel = byId("details-panel"); panel.replaceChildren();
+      if (!evolution.available) { panel.append(detailHeader("等待可用的比较基线","演化对比",null,null)); var unavailable = section("为什么没有变化数量？"); unavailable.append(el("p","node-context",evolutionReason(evolution.reason)),el("p","details-note","缺少基线或输入时，页面保留未知状态，不把缺失数据显示成零变化。")); panel.append(unavailable); return; }
+      var entry = evolutionEntries(evolutionState.category).find(function (item) { return item.key === evolutionState.detail; });
+      if (!entry) {
+        panel.append(detailHeader("对比明确的两个版本","演化对比",null,null)); var guide = section("选择一条变化"); guide.append(el("p","node-context","查看节点与关系如何增删、职责区域如何变化，以及对应的项目与决策记录。")); panel.append(guide);
+        var revisions = section("来源修订"); revisions.append(keyValues([["基线",evolution.base_revision],["当前",evolution.current_revision],["当前内容",evolution.dirty || evolution.current_dirty ? "工作区含未提交修改" : "提交快照"]])); panel.append(revisions);
+        var records = section("项目记录",evolutionEntries("records").length + " 条变化"); records.append(el("p","small-note","项目入口、决策与计划文件的链接提供变更语境；原始文档仍是这些声明的来源。")); panel.append(records); return;
+      }
+      if (entry.category === "nodes") { var node = entry.change === "changed" ? entry.value.after : entry.value; renderNativeNodeDetails(node,{removed:entry.change === "removed",change:entry.change === "changed" ? entry.value : null}); var note = el("p","snapshot-note",changeName(entry.change) + "节点 · " + shortRevision(evolution.base_revision) + " → " + shortRevision(evolution.current_revision)); byId("details-panel").querySelector(".details-header").append(note); return; }
+      panel.append(detailHeader(entry.title,changeName(entry.change) + " · " + ({edges:"原生关系",areas:"职责区域",files:"文件",records:"项目记录"}[entry.category]),null,null));
+      if (entry.category === "edges") {
+        var relation = section("原始关系"), edge = entry.value; relation.append(keyValues([["起点",edge.from],["关系",edge.relation],["终点",edge.to],["来源",authorityLabel(edge.provenance)],["范围",edge.scope || "无区域限定"]]));
+        if (entry.change === "removed") { relation.append(el("p","snapshot-note","这条关系属于基线快照，已经从当前图谱中移除。")); }
+        [edge.from,edge.to].forEach(function (id) { if (nativeNodeMap.has(id)) { var action = el("button","section-action","查看当前节点 · " + nativeNodeTitle(nativeNodeMap.get(id))); action.type = "button"; action.addEventListener("click",function () { nativeAction("node",id); }); relation.append(action); } }); relation.append(rawDetails("完整关系字段",edge)); panel.append(relation);
+      } else if (entry.category === "areas") {
+        var area = entry.change === "changed" ? entry.value.after : entry.value, context = section("区域声明与状态"); context.append(el("p","node-context",area && area.purpose || "未记录职责说明"),keyValues([["区域",entry.value.id],["状态",area && (areaLabels[area.state] || area.state)],["后继区域",area && area.superseded_by]])); if (area && area.reason) { context.append(el("p","context-alert",area.reason)); } context.append(rawDetails("区域锚点与阅读记录",area)); panel.append(context); if (entry.change === "changed") { panel.append(snapshotChanges(entry.value)); }
+      } else {
+        var file = entry.value, source = section("文件与记录来源"), currentNode = nativeNodeMap.get("code://" + file.path), currentUrl = safeUrl(file.url || currentNode && currentNode.url), baseUrl = safeUrl(file.base_url || (entry.change !== "added" ? baselineFileUrl(file.path) : null));
+        source.append(el("p","node-context mono",file.path));
+        if (baseUrl) { var row = el("div","file-link"); row.append(link("打开基线版本 ↗",baseUrl)); source.append(row); }
+        if (currentUrl && entry.change !== "removed") { var current = el("div","file-link"); current.append(link("打开当前提交版本 ↗",currentUrl)); source.append(current); }
+        if (!currentUrl && entry.change !== "removed") { source.append(el("p","small-note","当前内容没有可用的已提交源码链接；保留路径供本地定位。")); }
+        if (entry.change === "removed") { source.append(el("p","snapshot-note","文件已从当前快照移除，基线链接仍固定到旧修订。")); }
+        if (entry.category === "records") { source.append(el("p","small-note","此链接指向实际项目文档；页面未生成新的决策或把推测写成项目事实。")); }
+        source.append(rawDetails("记录字段",file)); panel.append(source);
+      }
+    }
+    function toast(message) {
+      byId("toast").textContent = message; byId("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { byId("toast").hidden = true; },2500);
+    }
+    var project = data.project || {}, source = data.source || {};
+    byId("project-title").textContent = project.title || project.id || "项目架构"; document.title = (project.title || "项目架构") + " · Architecture Explorer";
+    byId("project-subtitle").textContent = project.subtitle || "沿着真实的代码、记忆与规范，理解项目如何连接与演化。";
+    byId("repository-id").textContent = project.id || "本地项目"; byId("source-revision").textContent = shortRevision(source.revision);
+    byId("source-revision").title = source.revision || "未绑定 Git 提交"; byId("dirty-state").hidden = !source.dirty;
+    byId("generated-time").textContent = "构建于 " + formatTime(source.generated_at); byId("generated-time").title = "源码指纹：" + (source.source_fingerprint || "未记录");
+    var repoUrl = safeUrl(project.repository_url); if (repoUrl) { byId("repository-link").href = repoUrl; } else { byId("repository-link").hidden = true; }
+    byId("module-count").textContent = nativePresent ? nativeNodes.length : "—"; byId("relation-count").textContent = nativePresent ? nativeEdges.length : "—";
+    byId("attention-count").textContent = nativePresent ? Object.keys(nativeAreas).length : "—";
+    document.querySelectorAll(".model-tab").forEach(function (tab) { tab.hidden = modules.length === 0; });
+    parseHash(); byId("module-search").value = state.query; byId("status-filter").value = state.status; byId("native-search").value = nativeState.query; byId("native-kind").value = nativeState.identity;
+    renderGraph(); renderList(); prepareChanges(); updateSelection(); setView(state.view,false);
+    byId("app").hidden = false; scheduleEdges(); scheduleNativeEdges();
+    document.querySelectorAll(".tab").forEach(function (tab) {
+      tab.addEventListener("click",function () { setView(tab.dataset.view); });
+      tab.addEventListener("keydown",function (event) {
+        if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) { return; } event.preventDefault();
+        var tabs = Array.from(document.querySelectorAll(".tab")).filter(function (item) { return !item.hidden; }), at = tabs.indexOf(tab), next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+        setView(tabs[next].dataset.view); tabs[next].focus();
+      });
+    });
+    byId("module-search").addEventListener("input",function () { state.query = this.value.trim(); updateSelection(); updateHash(); });
+    byId("status-filter").addEventListener("change",function () { state.status = this.value; updateSelection(); updateHash(); });
+    byId("native-search").addEventListener("input",function () { nativeState.query = this.value.trim(); nativeState.groupLimit = 8; renderNative(); updateHash(); });
+    byId("native-kind").addEventListener("change",function () { nativeState.identity = this.value; nativeState.groupLimit = 8; renderNative(); updateHash(); });
+    byId("native-scope-selected").addEventListener("click",function () { setNativeScope("selection"); });
+    byId("native-scope-full").addEventListener("click",function () { setNativeScope("full"); });
+    byId("impact-actual").addEventListener("click",function () { setImpactMode("actual"); });
+    byId("impact-manual").addEventListener("click",function () { setImpactMode("manual"); });
+    byId("changed-paths").addEventListener("input",function () { renderImpact(); updateHash(); });
+    byId("share-view").addEventListener("click",async function () {
+      updateHash();
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { throw new Error("clipboard_unavailable"); }
+        await navigator.clipboard.writeText(location.href); byId("share-fallback").hidden = true; toast("当前视图链接已复制");
+      } catch (error) { byId("share-address").value = location.href; byId("share-fallback").hidden = false; byId("share-address").focus(); byId("share-address").select(); }
+    });
+    document.addEventListener("keydown",function (event) {
+      var target = event.target, editing = target && (["INPUT","TEXTAREA","SELECT"].includes(target.tagName) || target.isContentEditable);
+      if (event.key === "/" && !editing) { event.preventDefault(); if (state.view === "evolution") { setView("native"); } else if (state.view === "impact") { setView("overview"); } byId(state.view === "native" ? "native-search" : "module-search").focus(); }
+      if (event.key === "Escape" && target === byId("module-search")) { byId("module-search").value = ""; state.query = ""; updateSelection(); updateHash(); }
+      if (event.key === "Escape" && target === byId("native-search")) { byId("native-search").value = ""; nativeState.query = ""; renderNative(); updateHash(); }
+    });
+    window.addEventListener("hashchange",function () { parseHash(); byId("module-search").value = state.query; byId("status-filter").value = state.status; byId("native-search").value = nativeState.query; byId("native-kind").value = nativeState.identity; updateSelection(); setView(state.view,false); });
+    window.addEventListener("resize",function () { scheduleEdges(); scheduleNativeEdges(); });
+    if (window.ResizeObserver) { new ResizeObserver(scheduleEdges).observe(byId("flow-layers")); new ResizeObserver(scheduleNativeEdges).observe(byId("native-groups")); }
+    window.addEventListener("beforeprint",function () { scheduleEdges(); scheduleNativeEdges(); });
+  }());
+  </script>
+</body>
+</html>

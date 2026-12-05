@@ -1,4 +1,16 @@
-# AgentTraceMesh
+# AgentTraceMesh · Mesh
+
+> SpecMesh 与 AgentTraceMesh 正在统一为同一项目。现有工作台与 CLI 保持兼容。源码级统一入口：[项目理解与历史证据](docs/mesh-integration.md)。
+
+## 项目理解：当前源码 + 历史证据
+
+```sh
+python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh
+# 明确需要已有本机历史时，在新目录生成关联报告
+python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh-history --with-history
+```
+
+打开生成的 `index.html`，浏览当前架构、修订、检查与文件历史证据。完整 SpecMesh 规范及工具在 [`specmesh/`](specmesh/)。无历史的仓库仍可生成结构报告；历史与当前验收严格分离。
 
 **让 Agent 找回做过的事，而不是重新解释一遍。**
 
