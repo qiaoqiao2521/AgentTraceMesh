@@ -103,6 +103,9 @@ def _recall_main(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'contract':
+        from .task_anchor import main as contract_main
+        return contract_main(argv[1:])
     if argv and argv[0] == 'knowledge':
         from .knowledge import main as knowledge_main
         return knowledge_main(argv[1:])
@@ -133,7 +136,8 @@ def main(argv=None):
         epilog=('Local cases, recall and context plans do not require a source:\n'
                 '  python3 -m history_core cases --help\n'
                 '  python3 -m history_core recall --help\n'
-                '  python3 -m history_core context --help'))
+                '  python3 -m history_core context --help\n'
+                '  python3 -m history_core contract --help'))
     parser.add_argument("--source", type=canonical_source, choices=SOURCES, required=True)
     parser.add_argument("--source-path", type=Path, required=True, help="Explicit sessions directory or native SQLite file")
     parser.add_argument("--data-dir", type=Path, help="Separate derived cache; file sources and AGY default to XDG cache")
@@ -189,6 +193,7 @@ def main(argv=None):
     markers.add_argument("--index-revision", default=None, help="Exact previous marker-page revision; required for offset > 0")
     transfer = commands.add_parser("handoff")
     transfer.add_argument("session_id")
+    transfer.add_argument('--task-contract', type=Path, help='Explicit current-task anchor; separate from historical goals')
     transfer.add_argument("--include-plans", action="store_true", help="Explicitly include bounded project-file candidates; not verified decisions")
     transfer.add_argument('--context-request', type=Path, help='Optional current task gaps; keeps historical handoff facts separate')
     transfer.add_argument('--context-previous', type=Path, help='Previous context receipt; requires --context-request')
@@ -272,6 +277,11 @@ def main(argv=None):
                 result.update(date=args.date, timezone=args.timezone)
         elif args.command == "handoff":
             result = reader.handoff(args.session_id, include_plans=args.include_plans)
+            if args.task_contract:
+                from .context_cli import read_packet
+                from .task_anchor import anchor_view
+                from audit.handoff import attach_task_anchor
+                result = attach_task_anchor(result, anchor_view(read_packet(args.task_contract)))
             if args.context_request:
                 from .context_cli import attach_handoff, read_packet, recover
                 recovery = recover(read_packet(args.context_request, limit=128 * 1024),

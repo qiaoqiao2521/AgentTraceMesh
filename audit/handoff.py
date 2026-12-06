@@ -241,6 +241,21 @@ def render_handoff(payload: Dict[str, Any], detail: str = "standard") -> str:
         f"parse errors: {(payload.get('failures') or {}).get('parse_errors', 0)}; current task state: unknown",
         f"goal: {_text(payload.get('goal'), 280 if compact else 600) or '-'}",
     ]
+    anchor = payload.get("task_anchor")
+    if isinstance(anchor, dict):
+        lines[1:1] = [
+            "CURRENT TASK ANCHOR (explicit input; redacted display, not an authenticated grant)",
+            "digest: " + str(anchor.get("digest") or "-"),
+            "goal: " + str(anchor.get("goal") or "-"),
+            "original request: " + str((anchor.get("source") or {}).get("quote") or "-"),
+            "source: " + str((anchor.get("source") or {}).get("ref") or "-"),
+            "corrections: " + json.dumps(anchor.get("corrections") or [], ensure_ascii=False),
+            "constraints: " + json.dumps(anchor.get("constraints") or [], ensure_ascii=False),
+            "allowed writes: " + json.dumps(anchor.get("allowed_write_scope") or [], ensure_ascii=False),
+            "acceptance criteria: " + json.dumps(anchor.get("criteria") or {}, ensure_ascii=False),
+            "Use the current anchor before historical candidates; review the original local contract before acting.",
+            "", "HISTORICAL SESSION (context only)",
+        ]
     constraints = payload.get("constraints") or []
     if constraints:
         lines.append("constraints:")
@@ -352,6 +367,17 @@ def build_handoff_bundle(
         "compact": render_handoff(payload, "compact"),
         "standard": render_handoff(payload, "standard"),
     }
+
+
+def attach_task_anchor(bundle, anchor):
+    """Add an explicitly selected, redacted view; never replace the historical goal."""
+    from history_core.evidence import _redact
+    clean = _redact(anchor)
+    bundle["task_anchor"] = clean
+    bundle["payload"]["task_anchor"] = clean
+    bundle["compact"] = render_handoff(bundle["payload"], "compact")
+    bundle["standard"] = render_handoff(bundle["payload"], "standard")
+    return bundle
 
 
 __all__ = ["build_handoff_bundle", "build_handoff_payload", "render_handoff"]

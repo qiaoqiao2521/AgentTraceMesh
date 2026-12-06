@@ -27,6 +27,10 @@ Memory plugins are maintained here, independently of CM. Use the selected host's
 native plugin lifecycle; do not route memory storage or context receipts through
 CM. Keep current task state with the host and current project facts in SpecMesh.
 
+## Current task anchor
+
+For substantial multi-step work, resumption, or explicit user corrections, use the [task anchor](docs/task-anchor.md). Start from the current user's exact request and acceptance criteria, not a recalled summary. Check proposed action against the same anchor before changing scope or resuming; amend only from an explicit current correction and preserve the original quote. Never treat a passed declaration check as verified host execution. Before completion compare every criterion with current independent evidence. A blocked criterion remains open. For cold-start handoff, put the explicit anchor before history and do the independent walk test; do not reorganize the repository for it.
+
 ## Project Memory
 
 Conversation history is not project memory.

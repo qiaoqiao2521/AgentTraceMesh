@@ -64,6 +64,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 
 ## Current Priority
 
+2026-12-06：[任务主旨锚定与接续防漂移](docs/task-anchor.md)。用户反馈任务有时偏离原主旨；借鉴 Gravitas 的契约/范围/逐项验收与 ICM 陌生 Agent 走查。使用本地显式锚点、纠正修订、旧步骤失效与 handoff 前置，不引入强制 Agent 网关、不自动执行或写回历史；真实跨会话与宿主验证待完成。
+
 2026-12-05：[记忆生命周期与知识复用率](plans/knowledge-lifecycle-20261205/task_plan.md)。用户要求直接推进；借鉴 Orbital 的稳定条目与归档设计，在既有案例文件内实现可恢复生命周期和修订绑定的显式复用统计。不按年龄自动淘汰、不将召回或采用报告当作独立验收，个人记忆插件及 SpecMesh 职责不变。真实 Agent 追踪与 CI 验收待确认。
 
 2026-12-04：[项目资产可视化与归因](plans/project-assets-20261204/task_plan.md)。借鉴 Orbital 资产呈现，复用 Omni 只读索引，提供文件树、星图、Token 覆盖与会话级归因；保持 MIT 独立实现与宿主/SpecMesh 职责边界。真实库、浏览器及 CI 验收待确认。
