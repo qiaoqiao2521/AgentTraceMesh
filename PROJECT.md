@@ -64,6 +64,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 
 ## Current Priority
 
+2026-12-07：[主动主旨守护](docs/task-guard.md)。用户要求继续完善防漂移；复用显式契约，提供可选原生 Codex/Claude 钩子、固定基线的 Git 改动观测、逐路径/约束/纠正/验收项独立审阅与修订绑定。不开模型服务、不接管宿主、不新增数据库。局部 Git 夹具通过，真实宿主和生产对照待验。
+
 2026-12-06：[任务主旨锚定与接续防漂移](docs/task-anchor.md)。用户反馈任务有时偏离原主旨；借鉴 Gravitas 的契约/范围/逐项验收与 ICM 陌生 Agent 走查。使用本地显式锚点、纠正修订、旧步骤失效与 handoff 前置，不引入强制 Agent 网关、不自动执行或写回历史；真实跨会话与宿主验证待完成。
 
 2026-12-05：[记忆生命周期与知识复用率](plans/knowledge-lifecycle-20261205/task_plan.md)。用户要求直接推进；借鉴 Orbital 的稳定条目与归档设计，在既有案例文件内实现可恢复生命周期和修订绑定的显式复用统计。不按年龄自动淘汰、不将召回或采用报告当作独立验收，个人记忆插件及 SpecMesh 职责不变。真实 Agent 追踪与 CI 验收待确认。

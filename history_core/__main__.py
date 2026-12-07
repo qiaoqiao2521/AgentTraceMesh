@@ -103,6 +103,9 @@ def _recall_main(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'task-guard':
+        from .task_guard import main as guard_main
+        return guard_main(argv[1:])
     if argv and argv[0] == 'contract':
         from .task_anchor import main as contract_main
         return contract_main(argv[1:])
@@ -137,7 +140,8 @@ def main(argv=None):
                 '  python3 -m history_core cases --help\n'
                 '  python3 -m history_core recall --help\n'
                 '  python3 -m history_core context --help\n'
-                '  python3 -m history_core contract --help'))
+                '  python3 -m history_core contract --help\n'
+                '  python3 -m history_core task-guard --help'))
     parser.add_argument("--source", type=canonical_source, choices=SOURCES, required=True)
     parser.add_argument("--source-path", type=Path, required=True, help="Explicit sessions directory or native SQLite file")
     parser.add_argument("--data-dir", type=Path, help="Separate derived cache; file sources and AGY default to XDG cache")

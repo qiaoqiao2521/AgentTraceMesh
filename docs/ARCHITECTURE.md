@@ -18,6 +18,8 @@ A dependency-free Python HTTP server indexes local Agent histories into per-sour
 - `docs/session-plans/` — historical feature plans and delivery records.
 - `DESIGN.md` — visual-system contract (tokens, components, rules) for agent-driven UI changes.
 
+Task intent remains explicit host-selected state, separate from the history index and project knowledge. Optional [task guard](task-guard.md) observes local Git net changes and emits revision-bound review inputs; the native stdin adapter does not launch or intercept arbitrary host execution.
+
 ## Entry Points
 
 - `python3 app.py` starts the server, registers available source backends, begins indexing, and serves `static/` on port 8787 by default.

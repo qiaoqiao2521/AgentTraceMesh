@@ -49,3 +49,7 @@ result.json 需要 anchor_digest 与 criteria 对象；每项格式为 {"status"
 ## 边界
 
 本模块是显式本地 CLI 与 handoff 入口，不是 Gravitas 原生 hook，不拦截宿主工具、不会自动判定语义、不会认证用户、不会执行验证器或访问私人历史。真实 AGY/Codex 跨会话、故意引入目标漂移的独立走查与人工交付验证仍待执行。测试：`python3 -m unittest discover -s tests -p test_task_anchor.py`。
+
+## 2026-12-07 主动守护扩展
+
+[任务守护](task-guard.md) 复用本契约，新增可选 Codex/Claude 原生钩子、实际 Git 净变化审查、逐路径及纠正/约束的独立审阅包与过期检查。旧 CLI 保持兼容。上面所述原始 v1 模块仍是申报检查；新模块不会变成强制执行网关或自动语义判断器。

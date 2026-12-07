@@ -31,6 +31,8 @@ CM. Keep current task state with the host and current project facts in SpecMesh.
 
 For substantial multi-step work, resumption, or explicit user corrections, use the [task anchor](docs/task-anchor.md). Start from the current user's exact request and acceptance criteria, not a recalled summary. Check proposed action against the same anchor before changing scope or resuming; amend only from an explicit current correction and preserve the original quote. Never treat a passed declaration check as verified host execution. Before completion compare every criterion with current independent evidence. A blocked criterion remains open. For cold-start handoff, put the explicit anchor before history and do the independent walk test; do not reorganize the repository for it.
 
+For an explicitly bound native session, use [task guard](docs/task-guard.md) to re-inject the current anchor after resume/compact, inspect actual Git changes from a fixed clean baseline, and reject stale or incomplete independent review receipts. Do not auto-install hooks or move the baseline. Unknown evidence stays unknown; do not force review on simple work or automatically revert unrelated user edits.
+
 ## Project Memory
 
 Conversation history is not project memory.
