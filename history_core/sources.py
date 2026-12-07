@@ -1172,7 +1172,8 @@ def message_activity_fields(message):
 
 
 def parse_codex_session_file(path: Path, *, content: bytes | None = None, projection=None, message_sink=None):
-    from .trace_markers import style_markers, declared_skill_markers, skill_tool_markers
+    from .trace_markers import (style_markers, declared_skill_markers, skill_tool_markers,
+                                skill_file_read_markers, shell_skill_file_read_markers)
     session_id = None
     start_ts_ms = None
     end_ts_ms = None
@@ -1336,6 +1337,16 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                             tool_names[call_id] = str(name)
                         text = _codex_format_tool_use(name, call_id=call_id, raw_input=raw_input, is_custom=(payload_type == "custom_tool_call"))
                         if text:
+                            context_cwd = marker_cwd or cwd
+                            markers = skill_tool_markers(name, raw_input)
+                            markers += skill_file_read_markers(name, raw_input, context_cwd)
+                            if payload_type == "custom_tool_call" and name in ("exec", "js"):
+                                # Codex runs bounded read-only commands through its
+                                # JavaScript exec tool; only explicit content
+                                # commands on a whitelisted SKILL.md path count.
+                                markers += shell_skill_file_read_markers(
+                                    raw_input if isinstance(raw_input, str) else json.dumps(raw_input, ensure_ascii=False),
+                                    str(name), context_cwd)
                             messages.append({
                                 "ts_ms": ts_ms,
                                 "raw_ref": {"line_no": line_no},
@@ -1344,7 +1355,7 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                                 "tool_call_id": call_id,
                                 "text": text,
                                 "tool_summary": _codex_summarize_tool_use(name, raw_input, is_custom=(payload_type == "custom_tool_call")),
-                                **marker_fields(skill_tool_markers(name, raw_input)),
+                                **marker_fields(markers),
                             })
                             add_search(text)
                     elif payload_type in ("function_call_output", "custom_tool_call_output"):
@@ -1637,8 +1648,9 @@ def _finalize_claude_usage(usage_by_id, usage_unkeyed):
     return usage_totals
 
 
-def parse_claude_session_file(path: Path):
-    from .trace_markers import style_markers, declared_skill_markers, skill_tool_markers
+def parse_claude_session_file(path: Path, *, file_read_tools=False):
+    from .trace_markers import (style_markers, declared_skill_markers, skill_tool_markers,
+                                skill_file_read_markers)
     session_id = None
     start_ts_ms = None
     end_ts_ms = None
@@ -1814,10 +1826,13 @@ def parse_claude_session_file(path: Path):
                                 continue
                             if item_type == "tool_use":
                                 text = _claude_format_tool_use(item)
+                                markers = skill_tool_markers(item.get('name'), item.get('input'))
+                                if file_read_tools:
+                                    markers += skill_file_read_markers(
+                                        item.get('name'), item.get('input'), obj.get('cwd') or cwd or '')
                                 add_message(ts_ms, "tool", "tool_use", text, count_for_stats=False,
                                             tool_summary=_claude_summarize_tool_use(item), tool_call_id=item.get('id'),
-                                            trace_markers=skill_tool_markers(item.get('name'), item.get('input')),
-                                            block_index=block_index)
+                                            trace_markers=markers, block_index=block_index)
                                 continue
 
                             text = _claude_extract_text_item(item)
@@ -4198,7 +4213,13 @@ class OpenCodeIndexer:
 
     def _load_flat_messages(self, session_id):
         """Load + flatten all parts for a session, in time order."""
+        from .trace_markers import skill_file_read_markers, skill_tool_markers
         with self.lock:
+            try:
+                cwd_row = self.conn.execute('SELECT directory FROM session WHERE id=?', (session_id,)).fetchone()
+                session_cwd = str(cwd_row[0] or '') if cwd_row is not None else ''
+            except sqlite3.Error:
+                session_cwd = ''
             rows = self.conn.execute(
                 f"""
                 SELECT
@@ -4234,6 +4255,13 @@ class OpenCodeIndexer:
             item = {"ts_ms": ts_ms, "role": role, "kind": kind, "text": text}
             if tool_summary:
                 item["tool_summary"] = tool_summary
+            if part_type == "tool":
+                state = part_data.get("state") if isinstance(part_data.get("state"), dict) else {}
+                arguments = state.get("input")
+                markers = skill_tool_markers(part_data.get("tool"), arguments, name_keys=("skill", "name"))
+                markers += skill_file_read_markers(part_data.get("tool"), arguments, session_cwd)
+                if markers:
+                    item["trace_markers"] = markers
             flat.append(item)
         return flat
 
@@ -4366,6 +4394,8 @@ class OpenCodeIndexer:
         }
         if flat_msg.get("tool_summary"):
             result["tool_summary"] = dict(flat_msg["tool_summary"])
+        if flat_msg.get("trace_markers"):
+            result["trace_markers"] = [dict(marker) for marker in flat_msg["trace_markers"]]
         return result
 
     def _session_lookup(self, session_id):

@@ -10,6 +10,8 @@ from history_core.trace_markers import (
     FIELD_CHARS,
     LEARNING_OUTPUT_STYLE_PREFIX,
     declared_skill_markers,
+    shell_skill_file_reads,
+    skill_file_read_markers,
     skill_tool_markers,
     style_markers,
 )
@@ -82,6 +84,58 @@ class TraceMarkerTests(unittest.TestCase):
         for tool, raw in cases:
             with self.subTest(tool=tool, raw_type=type(raw).__name__):
                 self.assertEqual(skill_tool_markers(tool, raw), [])
+
+    def test_explicit_read_tools_record_skill_file_reads_without_mentions(self):
+        cases = [
+            ('Read', {'file_path': '/repo/skills/face-detail-refinement/SKILL.md'}, 'face-detail-refinement'),
+            ('read_file', {'path': '/repo/skills/cao-swarm/SKILL.md'}, 'cao-swarm'),
+            ('view_file', {'Path': '/repo/skills/shot-replication/SKILL.md'}, 'shot-replication'),
+            ('read_file', json.dumps({'file_path': '/repo/skills/mcode-tools-master/SKILL.md'}), 'mcode-tools-master'),
+        ]
+        for tool, raw, expected in cases:
+            with self.subTest(tool=tool):
+                marker, = skill_file_read_markers(tool, raw)
+                self.assertEqual(marker['event'], 'skill_file_read')
+                self.assertEqual(marker['evidence_origin'], 'native_tool_call')
+                self.assertEqual(marker['name'], expected)
+                self.assertEqual(marker['version'], 'unknown')
+                self.assertEqual(marker['request_status'], 'requested')
+                self.assertNotIn('args', marker)
+        relative = {'path': 'skills/face/SKILL.md'}
+        self.assertEqual(skill_file_read_markers('Read', relative), [])
+        marker, = skill_file_read_markers('Read', relative, '/repo')
+        self.assertEqual(marker['path'], '/repo/skills/face/SKILL.md')
+        for tool, raw in (
+            ('Bash', {'command': 'cat /repo/skills/face/SKILL.md'}),
+            ('exec_command', {'cmd': 'cat /repo/skills/face/SKILL.md'}),
+            ('Grep', {'pattern': 'x', 'path': '/repo/skills/face/SKILL.md'}),
+            ('Read', {'file_path': '/repo/skills/face/README.md'}),
+            ('Read', {'file_path': 'https://site/skills/face/SKILL.md'}),
+            ('Read', {'file_path': '/repo/a/../skills/face/SKILL.md'}),
+            ('Read', {'file_path': 'see /repo/skills/face/SKILL.md'}),
+            ('Read', {'file_path': 42}),
+            ('Read', None),
+            (None, {'file_path': '/repo/skills/face/SKILL.md'}),
+        ):
+            with self.subTest(tool=tool, raw=raw):
+                self.assertEqual(skill_file_read_markers(tool, raw, '/repo'), [])
+
+    def test_bounded_shell_reads_are_not_mentions_or_redirects(self):
+        text = '''await tools.exec_command({cmd:"cat /repo/skills/cao-swarm/SKILL.md"});
+sed -n '1,40p' /repo/skills/face-detail-refinement/SKILL.md
+head -5 /repo/skills/shot-replication/SKILL.md | tail -2
+echo "cat /repo/skills/ignored/SKILL.md"
+echo x > /repo/skills/written/SKILL.md
+cat ../skills/relative/SKILL.md
+const p = "/repo/skills/mentioned/SKILL.md";'''
+        self.assertEqual(shell_skill_file_reads(text), [
+            '/repo/skills/cao-swarm/SKILL.md',
+            '/repo/skills/face-detail-refinement/SKILL.md',
+            '/repo/skills/shot-replication/SKILL.md',
+        ])
+        self.assertEqual(shell_skill_file_reads('x' * 262145 + ' cat /repo/skills/a/SKILL.md'), [])
+        self.assertEqual(shell_skill_file_reads('cat /repo/skills/a/SKILL.md /repo/skills/a/SKILL.md'),
+                         ['/repo/skills/a/SKILL.md'])
 
     def test_whole_assistant_declaration_preserves_declared_identity_without_verifying_it(self):
         text = self.declaration(name='plugin:tool-reuse', path='/skills/tool-reuse/SKILL.md',

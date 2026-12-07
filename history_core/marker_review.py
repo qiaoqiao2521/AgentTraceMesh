@@ -12,6 +12,17 @@ _STUDIO = {
     'music-to-3d-dance': (r'(?:纯音乐|只有音乐|这首歌).{0,24}(?:舞步|编舞|卡点)|琴键粒子', r'音乐编舞'),
     'per-segment-tts-alignment': (r'逐段.{0,12}(?:配音|音画)对齐', r'分段配音'),
     'wechat-format': (r'公众号.{0,10}排版', r'公众号排版'),
+    'character-body-optimization': (r'角色.{0,10}(?:形体|体型|身材|比例)|body.{0,12}(?:optim|proportion)', r'角色形体'),
+    'face-detail-refinement': (r'(?:面部|脸部|人脸|五官).{0,12}(?:细化|精修|细节|刻画)|face.{0,12}(?:detail|refine)', r'面部精修'),
+    'blender-material-lookdev': (r'(?:材质|材质球|look.?dev).{0,16}(?:调|打样|校准)|blender.{0,10}材质', r'材质\s*look.?dev|材质调校'),
+    'figurine-pose-qa': (r'(?:手办|figurine|模型).{0,12}(?:姿势|姿态|pose).{0,8}(?:检查|QA|验收)|figurine.{0,8}pose', r'手办姿势\s*(?:QA|检查)'),
+    'ai-3d-figure-refinement': (r'(?:AI|ai).{0,6}3D.{0,12}(?:手办|人物).{0,10}(?:精修|优化)|3D人物.{0,10}(?:精修|细化)', r'AI\s*3D\s*手办'),
+    'shot-replication': (r'(?:镜头|运镜|分镜).{0,12}(?:复刻|还原|复现)|shot.{0,10}(?:replicat|reproduc)', r'镜头复刻'),
+    'studio-client-package': (r'(?:工作室|客户).{0,16}(?:交付包|打包交付)|client.{0,8}package', r'客户交付包'),
+    'cao-swarm': (r'(?:cao|蜂群).{0,12}(?:调度|worker|派发|swarm)|多.{0,4}(?:agent|智能体).{0,8}(?:协作|调度)', r'cao\s*(?:swarm|蜂群)'),
+    'zcode-director': (r'zcode.{0,12}(?:导演|指挥|director)|指挥.{0,8}zcode', r'zcode\s*导演'),
+    'student-3d-report-pdf': (r'(?:学生|学员).{0,12}3D.{0,12}(?:报告|PDF)|student.{0,10}3d.{0,10}(?:report|pdf)', r'学生\s*3D\s*报告'),
+    'apple-keynote-3d-video': (r'(?:keynote|苹果发布会).{0,16}(?:3D|视频)|apple.{0,10}keynote.{0,12}(?:3d|video)', r'keynote\s*3D\s*(?:视频|video)'),
 }
 _ALL = {
     'tracemesh-recall': (r'检索.{0,6}对话|看看之前怎么做|找回.{0,8}会话', r'历史检索'),

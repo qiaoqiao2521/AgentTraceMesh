@@ -134,7 +134,8 @@ def _physical_marker_roots(home):
     """Map resolved origins to every slot that advertises them, including active links."""
     roots = {}
     def register(source, path, alias):
-        if (path.is_dir() if source in ('codex', 'claude') else path.is_file()):
+        directory = source in ('codex', 'claude', 'codebuddy', 'mcode')
+        if (path.is_dir() if directory else path.is_file()):
             roots.setdefault((source, str(path.resolve())), []).append(alias)
     for path in sorted((home / '.codex-slots').glob('*/codex/sessions')):
         if path.parents[1].name != '_shared':
@@ -144,6 +145,8 @@ def _physical_marker_roots(home):
             register('antigravity', path, path.parents[2].name)
     register('codex', home / '.codex/sessions', 'active')
     register('claude', home / '.claude/projects', 'active')
+    register('codebuddy', home / '.codebuddy/projects', 'active')
+    register('mcode', home / '.minimax/v2/sessions', 'active')
     register('antigravity', home / '.gemini/antigravity/conversation_summaries.db', 'active')
     return roots
 

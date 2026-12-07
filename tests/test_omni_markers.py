@@ -81,7 +81,9 @@ def test_physical_roots_zero_misses_branches_windows_and_pages(tmp_path,monkeypa
     assert (summary['known_active_sessions'],summary['sessions_with_event'],summary['observable_active_sessions']) == (4,2,3)
     assert res['by_event'] == {'agent_declared':2,'skill_file_read':2}
     assert res['event_coverage']['invocation_requested']['sessions_with_event'] == 0
-    assert res['event_coverage']['skill_file_read']['observable_active_sessions'] == 1
+    # Codex now records explicit SKILL.md reads too, so its covered sessions
+    # belong in the skill_file_read denominator (two codex + one antigravity).
+    assert res['event_coverage']['skill_file_read']['observable_active_sessions'] == 3
     assert res['output_style'] == {'context_injected':1}
     assert res['next_offset'] == 1 and len(res['items']) == 1
     agy = [r for r in res['review_misses']['items'] if r['skill']=='blender-mesh-xray' and r['source']=='antigravity']
@@ -94,7 +96,7 @@ def test_physical_roots_zero_misses_branches_windows_and_pages(tmp_path,monkeypa
     ide_family = next(f for f in res['recordings'] if f['source']=='antigravity')
     assert ide_family['representative_store'] == next(r['store_key'] for r in ide_family['recordings'] if r['slot']=='b')
     assert omni_markers(**WINDOW,slots='active')['summary']['total_events']==1
-    assert omni_markers(**WINDOW,event='skill_file_read')['summary']['observable_active_sessions']==1
+    assert omni_markers(**WINDOW,event='skill_file_read')['summary']['observable_active_sessions']==3
     assert omni_markers(**WINDOW,kind='output_style')['summary']['total_events']==1
     assert omni_markers(**WINDOW,offset=1,limit=1,index_revision=res['index_revision'])['items'] != res['items']
     updated = omni_markers(**WINDOW,sources='codex',slots='new',refresh=True)
@@ -105,6 +107,55 @@ def test_physical_roots_zero_misses_branches_windows_and_pages(tmp_path,monkeypa
                           '--sources','antigravity','--group-by','skill,source','--event','skill_file_read'],
                          check=True,capture_output=True,text=True)
     assert json.loads(cli.stdout)['groups'][0]['total_events']==2
+
+
+def test_codebuddy_mcode_and_codex_skill_file_reads_are_observable(tmp_path):
+    cache = tmp_path / 'reader'
+    root = tmp_path / 'sources'
+    codex(root / 'codex', 'c.jsonl', 'codex-read', [
+        dict(type='session_meta', timestamp='2026-12-01T00:00:00Z', payload={'id': 'codex-read', 'cwd': '/repo'}),
+        dict(type='response_item', timestamp='2026-12-01T00:00:02Z', payload={
+            'type': 'custom_tool_call', 'name': 'exec', 'call_id': 'c1',
+            'input': 'await tools.exec_command({cmd:"cat /repo/skills/cao-swarm/SKILL.md"})'}),
+        response('user', '请使用 cao-swarm', '2026-12-01T00:00:01Z'),
+    ])
+    cb = root / 'codebuddy'
+    cb.mkdir(parents=True, exist_ok=True)
+    (cb / 'cb.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in [
+        {'type': 'message', 'timestamp': 1796112000000, 'sessionId': 'cb-read', 'cwd': '/repo',
+         'id': 'u', 'role': 'user', 'content': '请使用 shot-replication'},
+        {'type': 'function_call', 'timestamp': 1796112001000, 'sessionId': 'cb-read', 'cwd': '/repo',
+         'name': 'Read', 'callId': 'r1', 'arguments': json.dumps({'file_path': '/repo/skills/shot-replication/SKILL.md'})},
+        {'type': 'function_call', 'timestamp': 1796112002000, 'sessionId': 'cb-read', 'cwd': '/repo',
+         'name': 'Skill', 'callId': 's1', 'arguments': {'skill': 'shot-replication'}},
+    ]))
+    mc = root / 'mcode'
+    folder = mc / 'session'
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'manifest.json').write_text(json.dumps({'schemaVersion': 1, 'sessionId': 'mc-read', 'cwd': '/repo'}))
+    (folder / 'messages.jsonl').write_text(json.dumps({'message_id': 'a1', 'turn_id': 't1', 'message': {
+        'role': 'assistant', 'timestamp': 1796112001000, 'content': [
+            {'type': 'toolCall', 'id': 'r1', 'name': 'read',
+             'arguments': {'path': '/repo/skills/figurine-pose-qa/SKILL.md'}},
+            {'type': 'toolCall', 'id': 's1', 'name': 'skill', 'arguments': {'name': 'figurine-pose-qa'}},
+        ]}}) + '\n')
+    for source, path in (('codex', root / 'codex'), ('codebuddy', cb), ('mcode', mc)):
+        with HistoryReader(source, path, cache) as reader:
+            reader.refresh()
+    result = omni_markers(start='2026-12-01T00:00:00Z', end='2026-12-02T00:00:00Z',
+                          data_dir=cache, group_by='skill,source')
+    assert result['unmatched_sources'] == []
+    for source in ('codex', 'codebuddy', 'mcode'):
+        stats = result['by_source'][source]
+        assert stats['observable_active_sessions'] == 1, (source, stats)
+        assert stats['sessions_with_event'] == 1, (source, stats)
+        assert stats['rate'] == 1.0
+        assert stats['total_events'] >= 1
+    assert result['by_event'] == {'skill_file_read': 3, 'invocation_requested': 2}
+    names = {(group['skill'], group['source']) for group in result['groups']}
+    assert ('cao-swarm', 'codex') in names
+    assert ('shot-replication', 'codebuddy') in names
+    assert ('figurine-pose-qa', 'mcode') in names
 
 
 def test_counts_beyond_first_page_and_prior_marker_prevents_false_late(tmp_path):

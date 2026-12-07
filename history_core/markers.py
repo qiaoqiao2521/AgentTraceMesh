@@ -4,7 +4,9 @@ import json
 from .evidence import redact_text
 from .reuse import query_budget
 
-MARKER_SOURCES = ('codex', 'claude', 'antigravity')
+MARKER_SOURCES = ('codex', 'claude', 'antigravity', 'codebuddy', 'mcode', 'zcode')
+# Sources whose parser records explicit reads of skills/<name>/SKILL.md.
+SKILL_FILE_READ_SOURCES = ('antigravity', 'codex', 'codebuddy', 'mcode', 'zcode')
 MARKER_EVENTS = ('invocation_requested', 'agent_declared', 'context_injected', 'skill_file_read')
 MAX_LIMIT = 100
 MAX_OFFSET = 100000
@@ -60,6 +62,11 @@ def _display_metadata(raw):
 
 def read_markers(indexer, *, name=None, kind=None, session_id=None, project=None, limit=20, offset=0, event=None):
     if getattr(indexer, 'source', None) not in MARKER_SOURCES:
+        raise ValueError('markers_source_unsupported')
+    if indexer.source == 'zcode':
+        # ZCode is a live OpenCode-family store with part/message tables, not a
+        # derived messages cache that recorded trace_markers. Marker queries
+        # need a cache-backed source; do not return a misleading empty page.
         raise ValueError('markers_source_unsupported')
     validate_filters(name=name, kind=kind, event=event, session_id=session_id, project=project, limit=limit, offset=offset)
     with query_budget(indexer) as conn:

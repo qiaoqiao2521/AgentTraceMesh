@@ -10,7 +10,9 @@ import sqlite3
 from zoneinfo import ZoneInfo
 
 from .evidence import redact_text
-from .markers import MARKER_EVENTS, MARKER_SOURCES, MAX_METADATA_CHARS, indexed_time, marker_rows, time_window_sql
+from .markers import (MARKER_EVENTS, MARKER_SOURCES, MAX_METADATA_CHARS, SKILL_FILE_READ_SOURCES,
+                      indexed_time, marker_rows, time_window_sql)
+from .providers import parser_version
 from .marker_review import assess, route_requests
 from .sources import _indexed_public_message_sql
 
@@ -42,7 +44,9 @@ def _supported(source, kind, event):
         return False
     if source == 'antigravity':
         return kind != 'output_style' and event in (None, 'skill_file_read')
-    return event != 'skill_file_read'
+    if event == 'skill_file_read':
+        return source in SKILL_FILE_READ_SOURCES
+    return True
 
 
 def _family(source, sid):
@@ -182,7 +186,7 @@ def _read_store(conn, scratch, store, window, preset, kind, event, report):
         else:
             meta = capture
             status = 'captured'
-            if (r['parser_version'] or 0) < (8 if source == 'codex' else 6):
+            if (r['parser_version'] or 0) < parser_version(source):
                 status = 'legacy_parser'
             elif capture.get('partial') or capture.get('index_coverage') == 'partial':
                 status = 'partial'
@@ -242,8 +246,16 @@ def _refresh(store, data_dir):
     if cache.name != expected or not origin.exists():
         return 'origin_unavailable'
     mode = store['capture_mode']
-    with HistoryReader(source, origin, data_dir or cache.parent, validate_tree=False, capture_mode=mode) as reader:
-        receipt = reader.refresh(max_bytes=256 * 1024 * 1024) if mode == 'projected' else reader.refresh()
+    try:
+        with HistoryReader(source, origin, data_dir or cache.parent, validate_tree=False, capture_mode=mode) as reader:
+            receipt = reader.refresh(max_bytes=256 * 1024 * 1024) if mode == 'projected' else reader.refresh()
+    except ValueError as exc:
+        # A live desktop store can change between the refresh's snapshots. The
+        # derived cache is still readable, so keep the pre-refresh evidence
+        # instead of turning the whole store into an error.
+        if str(exc).startswith('source_changed_during_refresh'):
+            return 'source_changed_during_refresh'
+        raise
     return receipt['status']
 
 
@@ -444,7 +456,12 @@ def _aggregate(scratch, start, end, timezone, sources, slots, kind, event, group
                    if (scope[0] is None or r['source'] == scope[0]) and (scope[1] is None or r['slot'] == scope[1])):
             stats.update(known_active_sessions=None, coverage_unknown_active_sessions=None)
         return stats
-    source_stats = {s: scope_stats((s,None), _supported(s, kind, event)) for s in sorted({s['source'] for s in stores})}
+    # A source that is declared marker-capable still needs a readable marker
+    # store; otherwise its empty set is "unknown", not a zero-rate result.
+    def marker_capable(src):
+        return _supported(src, kind, event) and any(
+            r['coverage'] != 'unsupported' for r in reports if r['source'] == src)
+    source_stats = {s: scope_stats((s,None), marker_capable(s)) for s in sorted({s['source'] for s in stores})}
     slot_stats = {slot: scope_stats((None,slot), any(_supported(s['source'], kind, event) for s in stores if s['slot'] == slot))
                   for slot in sorted({s['slot'] for s in stores})}
     out = dict(schema_version='history.omni.markers.v1', window=dict(start=start,end=end,timezone=timezone,

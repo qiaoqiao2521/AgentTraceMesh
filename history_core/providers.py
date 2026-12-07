@@ -60,8 +60,10 @@ def parser_for(source):
     return parsers[source]
 
 
+# Bump a source's version when its parser gains or changes recorded evidence so
+# existing derived caches reparse instead of silently keeping stale messages.
 def parser_version(source):
-    return 9 if source == 'codex' else 6 if source == 'claude' else 2 if source == 'mcode' else 1
+    return {'codex': 10, 'claude': 6, 'mcode': 3, 'codebuddy': 2}.get(source, 1)
 
 
 def opencode_database(explicit=None):

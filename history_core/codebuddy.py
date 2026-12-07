@@ -106,7 +106,7 @@ def parse_codebuddy_session_file(path, display_root=None):
     """
     from .sources import parse_claude_session_file
     adapted = _NormalizedSource(path)
-    session = parse_claude_session_file(adapted)
+    session = parse_claude_session_file(adapted, file_read_tools=True)
     if session is None:
         return None
     actual = Path(path)

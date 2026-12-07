@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .evidence import redact_text
+from .trace_markers import skill_file_read_markers, skill_tool_markers
 
 _REMINDER = re.compile(r'<system-reminder\b[^>]*>.*?(?:</system-reminder>|\Z)', re.S | re.I)
 
@@ -44,6 +45,7 @@ def _parse_mcode_lines(stream, header, path):
     messages, seen = [], {}
     warnings = dict(malformed_lines=0, duplicate_messages=0, unknown_blocks=0, missing_timestamps=0)
     title = None
+    marker_cwd = header.get('cwd') if isinstance(header.get('cwd'), str) else None
     for line_no, line in enumerate(stream, 1):
         if not line.strip():
             continue
@@ -107,6 +109,12 @@ def _parse_mcode_lines(stream, header, path):
                 # Preserve structured arguments for deterministic audit, using
                 # the same masking rules as the displayed message text.
                 public['tool_args'] = _redact_value(block.get('arguments', {}))
+                arguments = block.get('arguments', {})
+                markers = skill_tool_markers(block.get('name'), arguments, name_keys=('skill', 'name'))
+                markers += skill_file_read_markers(block.get('name'), arguments, marker_cwd or '')
+                if markers:
+                    public['trace_markers'] = markers
+                    public['trace_context'] = {'cwd': marker_cwd, 'basis': 'recorded_context'}
             messages.append(public)
             if title is None and out_role == 'user':
                 title = text.splitlines()[0][:80]
