@@ -54,7 +54,7 @@
 
 ## Grain by Grain：核心实现、真实缺陷和适配边界
 
-原帖：[Three.js Discourse #98628](https://discourse.threejs.org/t/grain-by-grain-a-first-person-sand-digging-game-a-height-field-sand-in-a-float-texture/98628)（作者 zoomygames，2026-12-07）。作者明确说明作品由 Claude 辅助开发，并在公开两份 TypeScript 核心代码时写明“Use it however you like (MIT)”。
+原帖：[Three.js Discourse #98628](https://discourse.threejs.org/t/grain-by-grain-a-first-person-sand-digging-game-height-field-sand-in-a-float-texture/98628)（作者 zoomygames，2026-12-07）。作者明确说明作品由 Claude 辅助开发，并在公开两份 TypeScript 核心代码时写明“Use it however you like (MIT)”。
 
 - 公开代码仅为 SandField（CPU 高度网格、dig/add/settle）和 SandView（单网格、RGBA Float DataTexture、MeshStandardMaterial shader patch、customDepthMaterial、局部 update range）。完整游戏关卡、道具、第一人称控制、原作素材并未作为同一许可源码包提供。
 - 典型首个场景为 30×30 m、12.5 cm 网格（241×241）；最大示例约 50×50 m、16 cm 网格。沙土使用 top/base 高度场、8 邻域、34° 安息角近似，非颗粒级物理。
@@ -96,7 +96,7 @@
 - [TRELLIS Sculpt Workshop](https://github.com/yoslo59/TRELLIS-Studio/blob/e8bcc7f0142d18fb546a2414ed3d7e5a0d26a32c/docs/SCULPT_WORKSHOP.md)
 - [TRELLIS MCP 说明](https://github.com/yoslo59/TRELLIS-Studio/blob/e8bcc7f0142d18fb546a2414ed3d7e5a0d26a32c/docs/MCP.md)
 - [Spellcast3D 1.1.2 固定提交](https://github.com/IgorAherne/Spellcast3d/tree/6c1b0d459256246fbfe5bcc0e300b5bb398fa4b4)
-- [Grain by Grain 原帖及 MIT 声明](https://discourse.threejs.org/t/grain-by-grain-a-first-person-sand-digging-game-a-height-field-sand-in-a-float-texture/98628)
+- [Grain by Grain 原帖及 MIT 声明](https://discourse.threejs.org/t/grain-by-grain-a-first-person-sand-digging-game-height-field-sand-in-a-float-texture/98628)
 - [媒体工作室 Tripo 生产门禁](https://github.com/qiaoqiao2521/muqiao-media-studio/blob/0afe121d544d7d08f84d836c88a721efc5f1b067/blender/tools/photo-to-3d/PIPELINE_GATES_SPEC.md)
 - [媒体工作室 photo-to-3d README](https://github.com/qiaoqiao2521/muqiao-media-studio/blob/0afe121d544d7d08f84d836c88a721efc5f1b067/blender/tools/photo-to-3d/README.md)
 - [Earth 项目约束](https://github.com/qiaoqiao2521/earth/blob/b3e6b078f2bcc0cd248e21bd3046a003eebc0fbe/AGENTS.md)
