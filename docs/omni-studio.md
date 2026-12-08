@@ -46,6 +46,10 @@ python3 -m history_core omni markers --from 2026-11-15T00:00:00+08:00 --to 2026-
 
 时间窗口为左闭右开。无时区输入按 `Asia/Shanghai` 解释。计数采用事件或公开消息的发生时间，时间依据在 `time_basis` 中。来源及槽位默认 `all`，也可传逗号分隔的名称。`--event skill_file_read` 可单查 IDE 的读取请求。`--kind output_style` 可查学习风格。默认 Skill 统计把风格事件另列在 `output_style`。
 
+用 shell 直接调用工作室工具时，可按 `--event skill_script_requested` 统计独立事件。只匹配规范路径下的白名单入口以及可静态读取的终端工具参数，不从正文、工具输出、临时脚本内容、动态模板或同名无关文件推断执行。CodeBuddy REPL 仅识别明确的 Bash 字面量调用。失败工具调用仍是一次请求；没有结果证明就不改写成功状态。真实 Director Brief 正文参与请求路由，引用和示例仍排除。
+
+Codex、CodeBuddy 和 mcode 的缓存命中同时要求原文件签名及解析版本相同。更新标记规则后显式刷新可重扫保持原始字节不变的会话。ZCode 原生 SQLite 在查询时以只读方式投影有时间戳的工具调用；跳过超预算的记录，不提供完整抓取率或漏调判定。
+
 发现器将 `~/.codex-slots/*/codex/sessions` 和已知 IDE 物理库与缓存对应。活动软链归入 `slot_aliases`，`_shared` 不占账号名额。Codex 按原生会话 ID 合并 `@recording-` 录制，IDE 按 cid 合并。同一次事件保留各槽定位。检查 `recordings` 可看到已证实的同前缀、分叉和前缀关系待核的副本。按槽位查看时，同一会话可出现在多列。
 
 同一 cid 有多份完整副本时，`representative_store` 优先选刷新时记录的较新 transcript 修订，时间相同时取较长前缀。事件时间仍取规划步骤的 `created_at`。

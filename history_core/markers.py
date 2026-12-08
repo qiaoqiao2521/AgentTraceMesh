@@ -7,7 +7,7 @@ from .reuse import query_budget
 MARKER_SOURCES = ('codex', 'claude', 'antigravity', 'codebuddy', 'mcode', 'zcode')
 # Sources whose parser records explicit reads of skills/<name>/SKILL.md.
 SKILL_FILE_READ_SOURCES = ('antigravity', 'codex', 'codebuddy', 'mcode', 'zcode')
-MARKER_EVENTS = ('invocation_requested', 'agent_declared', 'context_injected', 'skill_file_read')
+MARKER_EVENTS = ('invocation_requested', 'agent_declared', 'context_injected', 'skill_file_read', 'skill_script_requested')
 MAX_LIMIT = 100
 MAX_OFFSET = 100000
 MAX_METADATA_CHARS = 65536
@@ -43,7 +43,7 @@ def _display_metadata(raw):
     for field, limit in (('call_id', FIELD_CHARS), ('cwd', CWD_CHARS),
                          ('turn_id', FIELD_CHARS), ('context_basis', FIELD_CHARS)):
         result[field] = _bounded_text(value.get(field), limit, field, truncated)
-    if value.get('event') == 'skill_file_read':
+    if value.get('event') in ('skill_file_read', 'skill_script_requested'):
         for field in ('tool_name', 'request_status'):
             result[field] = _bounded_text(value.get(field), FIELD_CHARS, field, truncated)
     raw_ref = {}
@@ -187,7 +187,7 @@ def marker_rows(conn, source, *, name=None, kind=None, event=None, session_id=No
         filters.append("COALESCE(json_extract(meta,'$.trace_context.cwd'),session_cwd)=?")
         params.append(project)
     fields = []
-    extra = ('tool_name', 'request_status') if source == 'antigravity' else ()
+    extra = ('tool_name', 'request_status')
     for field in (*_MARKER_FIELDS, *extra):
         fields.extend(("'%s'" % field, "json_extract(marker,'$.%s')" % field))
         fields.extend(("'%s_truncated'" % field,

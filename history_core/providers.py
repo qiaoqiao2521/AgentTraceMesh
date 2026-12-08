@@ -60,10 +60,14 @@ def parser_for(source):
     return parsers[source]
 
 
+# Shared marker semantics; ZCode projects live and has no persistent marker cache.
+STUDIO_MARKER_REVISION = 3
+
 # Bump a source's version when its parser gains or changes recorded evidence so
 # existing derived caches reparse instead of silently keeping stale messages.
 def parser_version(source):
-    return {'codex': 10, 'claude': 6, 'mcode': 3, 'codebuddy': 2}.get(source, 1)
+    base = {'codex': 10, 'claude': 6, 'mcode': 3, 'codebuddy': 2}.get(source, 1)
+    return base + (STUDIO_MARKER_REVISION if source in ('codex', 'mcode', 'codebuddy') else 0)
 
 
 def opencode_database(explicit=None):

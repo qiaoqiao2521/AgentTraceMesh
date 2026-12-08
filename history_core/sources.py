@@ -14,7 +14,7 @@ from datetime import datetime, timezone, time as dt_time
 from pathlib import Path
 from audit import AUDIT_VERSION, build_audit_from_events, build_audit_for_file, deserialize_audit_summary, patch_db_for_audit, serialize_audit_fields
 from audit.schema import AuditEvent
-from .providers import file_suffixes
+from .providers import file_suffixes, parser_version as default_parser_version
 from .titles import is_ambient_title, meaningful_user_title
 from .message_ordinals import message_indexes
 from .projection import PLACEHOLDER, PROJECTED_DB, ProjectedMessages
@@ -1173,7 +1173,7 @@ def message_activity_fields(message):
 
 def parse_codex_session_file(path: Path, *, content: bytes | None = None, projection=None, message_sink=None):
     from .trace_markers import (style_markers, declared_skill_markers, skill_tool_markers,
-                                skill_file_read_markers, shell_skill_file_read_markers)
+                                skill_file_read_markers, shell_skill_file_read_markers, skill_script_markers)
     session_id = None
     start_ts_ms = None
     end_ts_ms = None
@@ -1340,6 +1340,7 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                             context_cwd = marker_cwd or cwd
                             markers = skill_tool_markers(name, raw_input)
                             markers += skill_file_read_markers(name, raw_input, context_cwd)
+                            markers += skill_script_markers(name, raw_input, context_cwd)
                             if payload_type == "custom_tool_call" and name in ("exec", "js"):
                                 # Codex runs bounded read-only commands through its
                                 # JavaScript exec tool; only explicit content
@@ -1650,7 +1651,7 @@ def _finalize_claude_usage(usage_by_id, usage_unkeyed):
 
 def parse_claude_session_file(path: Path, *, file_read_tools=False):
     from .trace_markers import (style_markers, declared_skill_markers, skill_tool_markers,
-                                skill_file_read_markers)
+                                skill_file_read_markers, skill_script_markers)
     session_id = None
     start_ts_ms = None
     end_ts_ms = None
@@ -1830,6 +1831,7 @@ def parse_claude_session_file(path: Path, *, file_read_tools=False):
                                 if file_read_tools:
                                     markers += skill_file_read_markers(
                                         item.get('name'), item.get('input'), obj.get('cwd') or cwd or '')
+                                    markers += skill_script_markers(item.get('name'), item.get('input'), obj.get('cwd') or cwd or '')
                                 add_message(ts_ms, "tool", "tool_use", text, count_for_stats=False,
                                             tool_summary=_claude_summarize_tool_use(item), tool_call_id=item.get('id'),
                                             trace_markers=markers, block_index=block_index)
@@ -2201,7 +2203,7 @@ class Indexer:
         scan_interval: int = 5,
         parse_file_fn=None,
         file_filter_fn=None,
-        parser_version: int = 1,
+        parser_version: int | None = None,
         recall_db_path: Path | None = None,
     ):
         self.sessions_dir = sessions_dir
@@ -2209,7 +2211,7 @@ class Indexer:
         self.db_path = data_dir / db_filename
         self._parse_file_fn = parse_file_fn or parse_codex_session_file
         self._file_filter_fn = file_filter_fn or (lambda p: True)
-        self.parser_version = int(parser_version)
+        self.parser_version = default_parser_version(self.source) if parser_version is None else int(parser_version)
         self.recall_titles = RecallTitleStore(recall_db_path, self.source) if recall_db_path else None
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
@@ -2516,6 +2518,10 @@ class Indexer:
                                st.st_dev, st.st_ino]), st.st_mtime
 
         with self.lock, self.conn:
+            # Persist the exact source identity for auxiliary cache discovery.
+            # Omni will only refresh a root whose hash matches this cache dir.
+            self.conn.execute("INSERT OR REPLACE INTO reader_state VALUES('source_root',?)",
+                              (str(self.sessions_dir.resolve()),))
             existing_rows = self.conn.execute(
                 "SELECT id, file_path, mtime, parser_version, title, pinned, audit_version, file_signature FROM sessions"
             ).fetchall()
@@ -4213,7 +4219,7 @@ class OpenCodeIndexer:
 
     def _load_flat_messages(self, session_id):
         """Load + flatten all parts for a session, in time order."""
-        from .trace_markers import skill_file_read_markers, skill_tool_markers
+        from .trace_markers import skill_file_read_markers, skill_tool_markers, skill_script_markers
         with self.lock:
             try:
                 cwd_row = self.conn.execute('SELECT directory FROM session WHERE id=?', (session_id,)).fetchone()
@@ -4260,6 +4266,8 @@ class OpenCodeIndexer:
                 arguments = state.get("input")
                 markers = skill_tool_markers(part_data.get("tool"), arguments, name_keys=("skill", "name"))
                 markers += skill_file_read_markers(part_data.get("tool"), arguments, session_cwd)
+                if self.source == "zcode":
+                    markers += skill_script_markers(part_data.get("tool"), arguments, session_cwd)
                 if markers:
                     item["trace_markers"] = markers
             flat.append(item)

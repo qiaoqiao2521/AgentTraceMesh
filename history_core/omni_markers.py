@@ -44,6 +44,8 @@ def _supported(source, kind, event):
         return False
     if source == 'antigravity':
         return kind != 'output_style' and event in (None, 'skill_file_read')
+    if event == 'skill_script_requested':
+        return source in ('codex', 'codebuddy', 'mcode', 'zcode')
     if event == 'skill_file_read':
         return source in SKILL_FILE_READ_SOURCES
     return True
@@ -232,6 +234,67 @@ def _read_store(conn, scratch, store, window, preset, kind, event, report):
     return active, copies, reviews
 
 
+def _read_native_zcode(conn, scratch, store, window, report):
+    """Read a bounded native projection. Native calls are not coverage receipts."""
+    from .trace_markers import skill_file_read_markers, skill_script_markers, skill_tool_markers
+    conn.execute('BEGIN')
+    active = {r[0] for r in conn.execute(
+        'SELECT DISTINCT session_id FROM message WHERE time_created>=? AND time_created<?', window)}
+    limit = 100000
+    skipped_inputs = 0
+    evidence = hashlib.sha256()
+    evidence.update(json.dumps(sorted(active)).encode())
+    rows = conn.execute("""
+        SELECT p.id, p.message_id, p.session_id, p.sequence, p.time_created,
+               json_extract(p.data,'$.tool') AS tool,
+               CASE WHEN length(json_extract(p.data,'$.state.input')) <= ?
+                    THEN json_extract(p.data,'$.state.input') END AS args,
+               s.directory
+        FROM part p JOIN message m ON m.id=p.message_id AND m.session_id=p.session_id
+                    JOIN session s ON s.id=p.session_id
+        WHERE p.time_created>=? AND p.time_created<?
+          AND CASE WHEN json_valid(p.data) AND json_valid(m.data)
+                   THEN json_extract(p.data,'$.type')='tool'
+                        AND json_extract(m.data,'$.role')='assistant'
+                   ELSE 0 END
+        ORDER BY p.time_created, p.id LIMIT ?
+    """, (MAX_METADATA_CHARS, *window, limit+1))
+    capped = False
+    for i, r in enumerate(rows):
+        if i == limit:
+            capped = True
+            break
+        if r['args'] is None:
+            skipped_inputs += 1
+            continue
+        tool, args, cwd = r['tool'], r['args'], r['directory'] or ''
+        markers = (skill_tool_markers(tool, args, name_keys=('skill','name'))
+                   + skill_file_read_markers(tool, args, cwd)
+                   + skill_script_markers(tool, args, cwd))
+        for j, marker in enumerate(markers):
+            raw = {'record_id': redact_text(r['id'])[:128],
+                   'parent_message_id': redact_text(r['message_id'])[:128],
+                   'json_pointer': '/state/input'}
+            item = dict(source='zcode', session_id=r['session_id'], raw_ref=raw,
+                        message_index=r['sequence'], marker_index=j, ts_ms=r['time_created'],
+                        activity_ts_ms=r['time_created'], time_basis='native_part_time',
+                        call_id=raw['record_id'], cwd=redact_text(cwd)[:2048], store_key=store['store_key'],
+                        slot=store['slot'], content_hash=None, **marker)
+            key = json.dumps(_event_key(item), ensure_ascii=False)
+            value = json.dumps(item)
+            evidence.update(value.encode())
+            scratch.execute('INSERT INTO occurrences(event_key,store_key,slot,session_id,native_id,kind,event,item) '
+                            'VALUES(?,?,?,?,?,?,?,?)',
+                            (key,store['store_key'],store['slot'],r['session_id'],r['session_id'],
+                             item['kind'],item['event'],value))
+    report.update(coverage='partial_native_marker_projection', freshness='live_read_only',
+                  omitted_native_input_rows=skipped_inputs, native_projection_capped=capped,
+                  unknown_time_events=None, revision=evidence.hexdigest(),
+                  review_coverage='unknown_native_user_requests_not_projected')
+    return active, {}, []
+
+
+
 def _event_order(item):
     return item['activity_ts_ms'], item['raw_ref'].get('line_no', 0), item['marker_index']
 
@@ -305,18 +368,24 @@ def _aggregate(scratch, start, end, timezone, sources, slots, kind, event, group
                       capture_error_status='not_recorded', known_active_sessions=None, observable_active_sessions=None,
                       sessions_with_event=None, total_events=None, rate=None)
         reports.append(report)
-        if store['kind'] != 'indexed':
+        native_zcode = source == 'zcode' and store['kind'] == 'opencode_family'
+        if store['kind'] != 'indexed' and not native_zcode:
             report['coverage'] = 'unsupported'
             continue
         try:
-            if refresh:
+            if native_zcode and refresh:
+                report['refresh_status'] = 'live_read_only'
+            elif refresh:
                 report['refresh_status'] = _refresh(store, data_dir)
                 if report['refresh_status'] in ('refreshed', 'partial'):
                     report['freshness'] = report['refresh_status']
             if not Path(store['db_path']).is_file():
                 continue
             with scratch, closing(_ro_connect(Path(store['db_path']))) as conn:
-                active, copies, reviews = _read_store(conn, scratch, store, window, review_misses, kind, event, report)
+                if native_zcode:
+                    active, copies, reviews = _read_native_zcode(conn, scratch, store, window, report)
+                else:
+                    active, copies, reviews = _read_store(conn, scratch, store, window, review_misses, kind, event, report)
         except (ValueError, OSError, sqlite3.Error) as exc:
             report.update(coverage='store_error', error=redact_text(str(exc))[:300])
             continue

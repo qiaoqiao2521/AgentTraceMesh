@@ -8,6 +8,8 @@ skill ran, a plugin was installed, or the completed work benefited from it.
 import hashlib
 import json
 import re
+import shlex
+from pathlib import PurePosixPath as Path
 
 from .evidence import redact_text
 
@@ -267,3 +269,157 @@ def agy_skill_file_reads(record, line_no, cwd=''):
                                'json_pointer': f'/tool_calls/{index}/args/{key}'},
                       tool_name=call['name'], request_status='requested')
         yield index, marker
+
+_SCRIPT_SKILLS = {'mesh_xray.py': 'blender-mesh-xray',
+                  'audit_blend_materials.py': 'blender-material-lookdev',
+                  'audit_texture_inpaint.py': 'blender-material-lookdev',
+                  'sla_factory_gate.py': 'figurine-pose-qa',
+                  'studio_runner.py': 'studio-production-workflow'}
+_REPO_ENTRYPOINTS = {
+    ('blender','tools','hand-engine','hand.py'): 'blender-arp-rig-locomotion',
+    ('blender','tools','workflow','studio_runner.py'): 'studio-production-workflow',
+    ('blender','tools','figurine-pose-qa','figurine_pose_qa','sla_factory_gate.py'): 'figurine-pose-qa',
+}
+
+_SCRIPT_TOOLS = {'bash', 'shell', 'terminal', 'exec_command', 'run_command',
+                 'execute_command', 'run_shell_command', 'shell_command', 'exec', 'repl'}
+_JS_LITERAL = re.compile(r'(?m)^[ \t]*(?:(?:const|let)\s+\w+\s*=\s*)?(?:await[ \t]+)?(?:tools\.)?exec_command\s*\(\s*\{\s*(?:cmd|"cmd")\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]')
+_PYTHON = re.compile(r'python(?:3(?:\.\d+)?)?\Z')
+
+
+# CodeBuddy's native REPL calls Bash. Restrict to literal first command
+# argument at a statement boundary; template interpolation is not evidence.
+_REPL_LITERAL = re.compile(r"""(?m)^[ \t]*(?:(?:const|let)\s+\w+\s*=\s*)?(?:return[ \t]+)?await[ \t]+Bash\s*\(\s*\{\s*(?:command|"command")\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\x60[^\x60\\$]*\x60)\s*[,}]""")
+
+
+def _js_commands(code, pattern):
+    if not isinstance(code, str) or len(code) > _SHELL_TEXT_CHARS:
+        return
+    # Avoid strings in block comments/examples. Preserve newline boundaries
+    # and refuse escaped single-quoted strings we cannot decode as JSON.
+    if '/*' in code or '*/' in code:
+        return
+    for m in pattern.finditer(code):
+        literal = m[1]
+        if literal.startswith('"'):
+            try:
+                yield json.loads(literal)
+            except ValueError:
+                continue
+        elif '\\' not in literal:
+            yield literal[1:-1]
+
+
+def _commands(tool, raw):
+    if isinstance(raw, str):
+        if len(raw) > _SHELL_TEXT_CHARS:
+            return
+        try:
+            raw = json.loads(raw, object_pairs_hook=_unique_fields)
+        except (ValueError, RecursionError):
+            if tool == 'exec':
+                yield from _js_commands(raw, _JS_LITERAL)
+            return
+    if isinstance(raw, dict):
+        if tool == 'repl':
+            yield from _js_commands(raw.get('code'), _REPL_LITERAL)
+            return
+        commands = {raw[k] for k in ('cmd', 'command') if isinstance(raw.get(k), str)}
+        if len(commands) == 1:
+            yield commands.pop()
+
+
+def _shell_segments(command):
+    """Split at real shell separators, not quotes, escapes, or comments."""
+    start, quote, escaped, comment = 0, '', False, False
+    for i, ch in enumerate(command):
+        if comment:
+            if ch == '\n':
+                start, comment = i+1, False
+            continue
+        if escaped:
+            escaped = False
+            continue
+        if ord(ch) == 92 and quote != "'":
+            escaped = True
+        elif quote:
+            if ch == quote:
+                quote = ''
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == '#' and (i == start or command[i-1].isspace()):
+            yield command[start:i]
+            comment = True
+        elif ch in ';|&\n':
+            yield command[start:i]
+            start = i+1
+    if not (quote or escaped or comment):
+        yield command[start:]
+
+
+def _script_tokens(command):
+    if len(command) > _SHELL_TEXT_CHARS or any(x in command for x in ('<<', '\x60', '$(')):
+        return  # no generated code, substitutions or heredocs
+    parts = _shell_segments(command)
+    for part in parts:
+        try:
+            words = shlex.split(part, comments=True)
+        except ValueError:
+            continue
+        if not words:
+            continue
+        exe = Path(words[0]).name
+        if exe == 'systemd-run':
+            n = 1
+            while n < len(words) and words[n].startswith('-'):
+                n += 2 if words[n] in ('-p', '--property') else 1
+            words = words[n:]
+            exe = Path(words[0]).name if words else ''
+        if _PYTHON.fullmatch(exe):
+            script = next((w for w in words[1:] if w not in ('-u', '-B', '-I', '-E', '-s', '-S', '-O', '-OO', '--')), '')
+        elif exe in ('blender', 'blender-bin') and '--python' in words:
+            at = words.index('--python') + 1
+            script = words[at] if at < len(words) else ''
+        else:
+            script = words[0] if words else ''
+        if re.fullmatch(r'[\w./+~ -]+\.py', script) and not script.startswith('-') and '..' not in script.split('/'):
+            yield script
+
+
+def skill_script_markers(tool_name, raw_input, cwd=""):
+    """Observe a narrow tool-call request, never execution success or effects."""
+    if not isinstance(tool_name, str) or tool_name.casefold() not in _SCRIPT_TOOLS:
+        return []
+    tool = tool_name.casefold()
+    found = {}
+    args = raw_input
+    if isinstance(args, str) and len(args) <= _SHELL_TEXT_CHARS:
+        try:
+            args = json.loads(args, object_pairs_hook=_unique_fields)
+        except (ValueError, RecursionError):
+            args = None
+    if isinstance(args, dict):
+        dir_value = args.get('workdir') or args.get('cwd')
+        if isinstance(dir_value, str) and dir_value.startswith('/'):
+            cwd = dir_value
+    for cmd in _commands(tool, raw_input):
+        for script in _script_tokens(cmd):
+            parts = Path(script).parts
+            leaf = parts[-1]
+            if isinstance(cwd, str) and cwd.startswith('/') and not script.startswith(('/', '~')):
+                parts = (Path(cwd) / script).parts
+            skill = next((bucket for suffix, bucket in _REPO_ENTRYPOINTS.items()
+                          if parts[-len(suffix):] == suffix), None)
+            if len(parts) >= 4 and parts[-4] == 'skills' and parts[-2] == 'scripts':
+                expected = _SCRIPT_SKILLS.get(leaf)
+                if expected == parts[-3] or (leaf == 'hand.py'
+                        and parts[-3] in ('studio-production-workflow','blender-arp-rig-locomotion')):
+                    skill = parts[-3]
+            if skill and (skill, leaf) not in found:
+                # Never expose arguments or unneeded machine paths.
+                row = _skill_marker(skill, 'skill_script_requested', 'native_tool_call', path=leaf)
+                row.update(tool_name=tool, request_status='requested')
+                found[(skill, leaf)] = row
+                if len(found) >= _SHELL_MARKERS_PER_CALL:
+                    return list(found.values())
+    return list(found.values())

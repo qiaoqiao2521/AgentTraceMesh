@@ -41,7 +41,7 @@ def route_requests(text, preset):
     if text and text.lstrip().startswith('<USER_REQUEST>'):
         body, closed, _ = text.lstrip()[len('<USER_REQUEST>'):].partition('</USER_REQUEST>')
         text = body if closed else ''
-    if not text or '<INSTRUCTIONS>' in text or '# AGENTS.md' in text or 'Director Brief' in text:
+    if not text or '<INSTRUCTIONS>' in text or '# AGENTS.md' in text:
         return
     # Fenced examples, quotations and pasted tool histories are not instructions.
     parts = re.split(r'^\s*(?:\x60{3,}|~{3,}).*$', text, flags=re.M)

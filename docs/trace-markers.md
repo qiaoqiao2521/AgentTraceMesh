@@ -10,6 +10,7 @@ TraceMesh 从 Codex、Claude 录制和 Antigravity IDE transcript 提取有原�
 | `skill / invocation_requested` | 原生 `Skill` 工具调用与 `input.skill` | 对该技能发起了调用；用 Call ID 定位对应结果。不能把请求直接当加载成功 |
 | `skill / agent_declared` | Assistant 独立输出的显式标记 | Agent 声明采用该技能；原记录位置与版本可追溯。不是工具执行证明 |
 | `skill / skill_file_read` | Antigravity IDE 规划步骤中的文件读取工具调用 | 模型请求读取对应的 Skill 文件。读取是否成功需要配对工具回执 |
+| `skill / skill_script_requested` | Codex、CodeBuddy、MiniMax Code 和 ZCode 的已记录终端工具输入 | 命中白名单规范路径的调用请求；不证明脚本已启动、成功、装载技能或产生效果 |
 
 `learning-output-style` 是插件。它的上下文注入单列。安装清单、普通名称提及、教学 Insight、压缩转述、工具返回和内部推理都不能构成独立的 assistant 声明。
 

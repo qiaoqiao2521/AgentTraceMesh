@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from .evidence import redact_text
-from .trace_markers import skill_file_read_markers, skill_tool_markers
+from .trace_markers import skill_file_read_markers, skill_tool_markers, skill_script_markers
 
 _REMINDER = re.compile(r'<system-reminder\b[^>]*>.*?(?:</system-reminder>|\Z)', re.S | re.I)
 
@@ -112,6 +112,7 @@ def _parse_mcode_lines(stream, header, path):
                 arguments = block.get('arguments', {})
                 markers = skill_tool_markers(block.get('name'), arguments, name_keys=('skill', 'name'))
                 markers += skill_file_read_markers(block.get('name'), arguments, marker_cwd or '')
+                markers += skill_script_markers(block.get('name'), arguments, marker_cwd or '')
                 if markers:
                     public['trace_markers'] = markers
                     public['trace_context'] = {'cwd': marker_cwd, 'basis': 'recorded_context'}

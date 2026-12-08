@@ -457,7 +457,7 @@ class CodexToolReaderTests(unittest.TestCase):
             self.assertIn('"answer": "OBJECT_BODY_OK"', results[4]["text"])
         with sqlite3.connect(database) as db:
             self.assertEqual(db.execute("SELECT parser_version FROM sessions").fetchone()[0], parser_version("codex"))
-        self.assertEqual(parser_version("codex"), 10)  # v10 adds skill_file_read extraction
+        self.assertEqual(parser_version("codex"), 13)  # shared studio entrypoint markers
         self.assertEqual(parser_version("claude"), 6)
 
 
