@@ -421,7 +421,7 @@ def _read_case_raw(path, identity, *, max_bytes=None):
     """Read without normalization so edits cannot disappear behind defaults/redaction."""
     if path.is_symlink():
         raise ValueError("case_file_symlink")
-    directory_fd = None
+    directory_fd = fd = None
     try:
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         if _supports_directory_fd():
@@ -429,10 +429,11 @@ def _read_case_raw(path, identity, *, max_bytes=None):
             fd = os.open(path.name, flags, dir_fd=directory_fd)
         else:
             fd = os.open(path, flags)
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("case_regular_file_required")
         with os.fdopen(fd, "rb") as stream:
-            before = os.fstat(stream.fileno())
-            if not stat.S_ISREG(before.st_mode):
-                raise ValueError("case_regular_file_required")
+            fd = None  # fdopen owns the validated descriptor now
             if max_bytes is not None and before.st_size > max_bytes:
                 raise ValueError("case_read_limit_exceeded")
             raw = stream.read() if max_bytes is None else stream.read(max_bytes + 1)
@@ -448,6 +449,8 @@ def _read_case_raw(path, identity, *, max_bytes=None):
                 raise ValueError("case_filename_id_mismatch")
             return data, (*version, hashlib.sha256(raw).hexdigest())
     finally:
+        if fd is not None:
+            os.close(fd)
         if directory_fd is not None:
             os.close(directory_fd)
 

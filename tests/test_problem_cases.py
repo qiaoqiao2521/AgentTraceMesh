@@ -391,8 +391,8 @@ class ProblemCaseTests(unittest.TestCase):
         self.assertEqual(list(self.directory.iterdir()), [self.directory / "feedback.json"])
 
     def test_without_directory_fd_save_get_update_use_absolute_file_paths(self):
-        real_open, real_replace = os.open, os.replace
-        replacements = []
+        real_open, real_replace, real_link = os.open, os.replace, os.link
+        replacements, links = [], []
 
         def open_file(path, flags, *args, **kwargs):
             self.assertNotIn("dir_fd", kwargs)
@@ -407,7 +407,14 @@ class ProblemCaseTests(unittest.TestCase):
             replacements.append((source, destination))
             return real_replace(source, destination)
 
-        with patch.object(problem_cases, "_supports_directory_fd", return_value=False), patch.object(
+        def link_file(source, destination, **kwargs):
+            self.assertEqual(kwargs, {"follow_symlinks": False})
+            self.assertEqual(Path(source).parent, self.directory)
+            self.assertEqual(Path(destination), self.directory / "feedback.json")
+            links.append((source, destination))
+            return real_link(source, destination, **kwargs)
+
+        with patch.object(problem_cases.os, "link", side_effect=link_file), patch.object(problem_cases, "_supports_directory_fd", return_value=False), patch.object(
                 problem_cases.os, "open", side_effect=open_file), patch.object(
                 problem_cases.os, "replace", side_effect=replace_file):
             first = save_case(self.directory, self.data())
@@ -417,8 +424,23 @@ class ProblemCaseTests(unittest.TestCase):
             updated = save_case(self.directory, data)
             self.assertEqual(get_case(self.directory, "feedback")["case"]["title"], "普通路径更新")
             self.assertEqual(list_cases(self.directory)["items"][0]["title"], "普通路径更新")
-        self.assertEqual(len(replacements), 2)
+        self.assertEqual(len(links), 1)  # exclusive initial publication
+        self.assertEqual(len(replacements), 1)  # regular update
         self.assertEqual(first["editable_path"], updated["editable_path"])
+
+    def test_case_that_appears_before_exclusive_publish_is_not_clobbered(self):
+        real_link = os.link
+        raced = self.directory / "feedback.json"
+
+        def race(source, destination, **kwargs):
+            raced.write_bytes(b"ownership remained with the other writer")
+            return real_link(source, destination, **kwargs)
+
+        with patch.object(problem_cases.os, "link", side_effect=race):
+            with self.assertRaisesRegex(ValueError, "case_changed_during_save"):
+                save_case(self.directory, self.data())
+        self.assertEqual(raced.read_bytes(), b"ownership remained with the other writer")
+        self.assertEqual(list(self.directory.iterdir()), [raced])
 
     def test_without_directory_fd_replace_failure_keeps_previous_and_cleans_temporary(self):
         with patch.object(problem_cases, "_supports_directory_fd", return_value=False):
