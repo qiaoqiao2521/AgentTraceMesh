@@ -383,7 +383,139 @@ def _script_tokens(command):
         else:
             script = words[0] if words else ''
         if re.fullmatch(r'[\w./+~ -]+\.py', script) and not script.startswith('-') and '..' not in script.split('/'):
-            yield script
+            yield script, words[words.index(script)+1:]
+
+
+_SHOT_ENTRY = ('blender', 'tools', 'shot-replication')
+# Exact declarative wrapper recorded in native Codex logs. Never evaluate JS.
+_BATCH = re.compile(
+    r'\s*const cwd=("(?:[^"\\]|\\.)*");\s*const cmds=(\[.*\]);\s*'
+    r'for\(const \[i,r\] of \(await Promise\.allSettled\(cmds\.map\(\(\[_,cmd\]\)=>'
+    r'tools\.exec_command\(\{cmd,workdir:cwd,max_output_tokens:\d+\}\)\)\)\)\.entries\(\)\)'
+    r'\{text\(cmds\[i\]\[0\]\);text\(r\.value\?\.output\?\?r\.reason\);\}\s*', re.S)
+
+
+def _shot_inputs(tool, raw):
+    if tool != 'exec' or not isinstance(raw, str) or len(raw) > _SHELL_TEXT_CHARS:
+        return []
+    m = _BATCH.fullmatch(raw)
+    if not m:
+        return []
+    try:
+        cwd, commands = map(json.loads, m.groups())
+    except (ValueError, RecursionError):
+        return []
+    if not cwd.startswith('/') or not isinstance(commands, list) or not 1 <= len(commands) <= 12:
+        return []
+    if any(not isinstance(pair, list) or len(pair) != 2
+           or not isinstance(pair[0], str) or not 1 <= len(pair[0]) <= 64
+           or not re.fullmatch(r'[\w .:/+-]+', pair[0])
+           or not isinstance(pair[1], str) for pair in commands):
+        return []
+    if len({pair[0] for pair in commands}) != len(commands):
+        return []
+    return [(label, command, cwd) for label, command in commands]
+
+
+def _shot_operation(parts, tail):
+    if parts[-4:-1] != _SHOT_ENTRY or '-h' in tail or '--help' in tail:
+        return None
+    if parts[-1] == 'shot_dna_gate.py' and tail and tail[0] in ('validate-dna','check-gate'):
+        if '--dna' in tail and (tail[0] == 'validate-dna' or '--candidate' in tail):
+            return tail[0]
+    if parts[-1] == 'motion_timeline_gate.py' and all(x in tail for x in ('--blend','--dna','--out')):
+        return 'motion-timeline'
+    return None
+
+
+def _script_cwd(raw, fallback):
+    if isinstance(raw, str) and len(raw) <= _SHELL_TEXT_CHARS:
+        try:
+            raw = json.loads(raw, object_pairs_hook=_unique_fields)
+        except (ValueError, RecursionError):
+            return fallback
+    if isinstance(raw, dict):
+        directory = raw.get('workdir') or raw.get('cwd')
+        if isinstance(directory, str) and directory.startswith('/'):
+            return directory
+    return fallback
+
+
+def _shot_attempts(tool, raw, cwd):
+    batch = _shot_inputs(tool, raw)
+    commands = batch or [(None, cmd, _script_cwd(raw, cwd)) for cmd in _commands(tool, raw)]
+    result = []
+    for label, cmd, base in commands:
+        for script, tail in _script_tokens(cmd):
+            path = Path(script)
+            if isinstance(base, str) and base.startswith('/') and not script.startswith(('/', '~')):
+                path = Path(base) / path
+            operation = _shot_operation(path.parts, tail)
+            if operation:
+                result.append((label, path.name, operation))
+    return result
+
+
+def shot_gate_receipt_context(tool_name, raw, cwd):
+    tool = str(tool_name).casefold()
+    if tool not in _SCRIPT_TOOLS:
+        return None
+    batch = _shot_inputs(tool, raw)
+    attempts = _shot_attempts(tool, raw, cwd)
+    if len(attempts) != 1:
+        return None
+    label, leaf, operation = attempts[0]
+    if label is None:
+        commands = list(_commands(tool, raw))
+        if len(commands) != 1 or len([s for s in _shell_segments(commands[0]) if s.strip()]) != 1:
+            return None
+    else:
+        command = next(cmd for name, cmd, _ in batch if name == label)
+        # The first command must be the recognized gate; a later command's
+        # stdout alone does not prove that the gate produced the first line.
+        segment = next(_shell_segments(command), '')
+        first = list(_script_tokens(segment))
+        base = next(base for name, _, base in batch if name == label)
+        if len(first) != 1 or _shot_operation((Path(base) / first[0][0]).parts, first[0][1]) != operation:
+            return None
+        if re.search(r'\b(echo|printf)\b', command):
+            return None
+    return (tool, tuple(name for name, _, _ in batch), label, leaf, operation)
+
+
+def shot_gate_receipt_marker(context, body, is_error):
+    # A reported pass token is not host attestation, visual QA, or a script
+    # execution/exit guarantee. No command, label, stdout or argument persists.
+    if context is None or is_error or not isinstance(body, str) or len(body) > _SHELL_TEXT_CHARS:
+        return []
+    tool, labels, label, leaf, operation = context
+    lines = body.strip().splitlines()
+    if labels:
+        positions = [[i for i, line in enumerate(lines) if line == label] for label in labels]
+        if any(len(pos) != 1 for pos in positions):
+            return []
+        starts = [pos[0] for pos in positions]
+        if starts != sorted(starts):
+            return []
+        index = labels.index(label)
+        lines = lines[starts[index]+1:starts[index+1] if index+1 < len(starts) else len(lines)]
+    if not lines:
+        return []
+    if operation == 'validate-dna':
+        passed = lines[0] == 'DNA_VALID' and (labels or len(lines) == 1)
+    elif operation == 'motion-timeline':
+        passed = lines[0].startswith('Motion Timeline Gate | Blender=') and lines[-1] == 'STATUS: GATE_PASS'
+    else:
+        try:
+            data = json.loads('\n'.join(lines), object_pairs_hook=_unique_fields)
+            passed = data['summary']['passed'] is True and data['summary']['failure_count'] == 0 and data['failures'] == []
+        except (ValueError, RecursionError, KeyError, TypeError):
+            passed = False
+    if not passed:
+        return []
+    row = _skill_marker('shot-replication', 'skill_script_receipt', 'paired_tool_result', path=leaf)
+    row.update(tool_name=tool, request_status='reported_pass', operation=operation)
+    return [row]
 
 
 def skill_script_markers(tool_name, raw_input, cwd=""):
@@ -392,18 +524,15 @@ def skill_script_markers(tool_name, raw_input, cwd=""):
         return []
     tool = tool_name.casefold()
     found = {}
-    args = raw_input
-    if isinstance(args, str) and len(args) <= _SHELL_TEXT_CHARS:
-        try:
-            args = json.loads(args, object_pairs_hook=_unique_fields)
-        except (ValueError, RecursionError):
-            args = None
-    if isinstance(args, dict):
-        dir_value = args.get('workdir') or args.get('cwd')
-        if isinstance(dir_value, str) and dir_value.startswith('/'):
-            cwd = dir_value
+    cwd = _script_cwd(raw_input, cwd)
+    for _, leaf, operation in _shot_attempts(tool, raw_input, cwd):
+        row = _skill_marker('shot-replication', 'skill_script_requested', 'native_tool_call', path=leaf)
+        row.update(tool_name=tool, request_status='requested', operation=operation)
+        found[('shot-replication', leaf, operation)] = row
+        if len(found) >= _SHELL_MARKERS_PER_CALL:
+            return list(found.values())
     for cmd in _commands(tool, raw_input):
-        for script in _script_tokens(cmd):
+        for script, _ in _script_tokens(cmd):
             parts = Path(script).parts
             leaf = parts[-1]
             if isinstance(cwd, str) and cwd.startswith('/') and not script.startswith(('/', '~')):

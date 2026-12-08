@@ -1173,7 +1173,8 @@ def message_activity_fields(message):
 
 def parse_codex_session_file(path: Path, *, content: bytes | None = None, projection=None, message_sink=None):
     from .trace_markers import (style_markers, declared_skill_markers, skill_tool_markers,
-                                skill_file_read_markers, shell_skill_file_read_markers, skill_script_markers)
+                                skill_file_read_markers, shell_skill_file_read_markers, skill_script_markers,
+                                shot_gate_receipt_context, shot_gate_receipt_marker)
     session_id = None
     start_ts_ms = None
     end_ts_ms = None
@@ -1184,6 +1185,7 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
     search_parts = []
     search_len = 0
     tool_names = {} if message_sink is None else message_sink
+    pending_shot_receipts = {}
     usage_totals = None
     relations = {}
     marker_cwd = None
@@ -1341,6 +1343,13 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                             markers = skill_tool_markers(name, raw_input)
                             markers += skill_file_read_markers(name, raw_input, context_cwd)
                             markers += skill_script_markers(name, raw_input, context_cwd)
+                            if call_id and any(m.get("name") == "shot-replication"
+                                               and m.get("event") == "skill_script_requested" for m in markers):
+                                ctx = shot_gate_receipt_context(name, raw_input, context_cwd)
+                                if ctx is not None:
+                                    if len(pending_shot_receipts) >= 64:
+                                        pending_shot_receipts.pop(next(iter(pending_shot_receipts)))
+                                    pending_shot_receipts[call_id] = ctx
                             if payload_type == "custom_tool_call" and name in ("exec", "js"):
                                 # Codex runs bounded read-only commands through its
                                 # JavaScript exec tool; only explicit content
@@ -1375,6 +1384,11 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                                                          result_metadata=result_metadata)
                         summary = _codex_summarize_tool_result(name, raw_output=raw_output,
                                                                result_metadata=result_metadata)
+                        ctx = pending_shot_receipts.pop(call_id, None)
+                        receipt = []
+                        if ctx is not None:
+                            result = _codex_normalize_tool_result(raw_output, result_metadata=result_metadata)
+                            receipt = shot_gate_receipt_marker(ctx, result["body"], result["is_error"])
                         if text:
                             messages.append({
                                 "ts_ms": ts_ms,
@@ -1384,6 +1398,7 @@ def parse_codex_session_file(path: Path, *, content: bytes | None = None, projec
                                 "tool_call_id": call_id,
                                 "text": text,
                                 "tool_summary": summary,
+                                **marker_fields(receipt),
                                 **({"tool_result_error": summary["is_error"]} if summary["exit_status"] else {}),
                             })
                             add_search(text)

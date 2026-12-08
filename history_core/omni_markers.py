@@ -44,6 +44,8 @@ def _supported(source, kind, event):
         return False
     if source == 'antigravity':
         return kind != 'output_style' and event in (None, 'skill_file_read')
+    if event == 'skill_script_receipt':
+        return source == 'codex'
     if event == 'skill_script_requested':
         return source in ('codex', 'codebuddy', 'mcode', 'zcode')
     if event == 'skill_file_read':
@@ -65,7 +67,7 @@ def _event_key(item):
         position = ('message', ref.get('record_id'), ref.get('line_no', item['message_index']),
                     ref.get('json_pointer'), item['activity_ts_ms'], item['marker_index'])
     return (*_family(item['source'], item['session_id']), item['kind'], item['event'], item['name'],
-            item['path'], item['version'], item['content_hash'], position)
+            item['path'], item.get('operation'), item['version'], item['content_hash'], position)
 
 
 def _counts(active, observable, seen, total, supported=True):

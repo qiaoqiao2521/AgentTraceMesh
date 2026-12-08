@@ -7,7 +7,7 @@ from .reuse import query_budget
 MARKER_SOURCES = ('codex', 'claude', 'antigravity', 'codebuddy', 'mcode', 'zcode')
 # Sources whose parser records explicit reads of skills/<name>/SKILL.md.
 SKILL_FILE_READ_SOURCES = ('antigravity', 'codex', 'codebuddy', 'mcode', 'zcode')
-MARKER_EVENTS = ('invocation_requested', 'agent_declared', 'context_injected', 'skill_file_read', 'skill_script_requested')
+MARKER_EVENTS = ('invocation_requested', 'agent_declared', 'context_injected', 'skill_file_read', 'skill_script_requested', 'skill_script_receipt')
 MAX_LIMIT = 100
 MAX_OFFSET = 100000
 MAX_METADATA_CHARS = 65536
@@ -16,7 +16,7 @@ PATH_CHARS = 512
 CWD_CHARS = 2048
 _MARKER_FIELDS = ('kind', 'event', 'name', 'path', 'version', 'content_hash',
                   'evidence_origin', 'hook_event', 'repository', 'git_revision',
-                  'blob_sha', 'rule_identity_basis', 'rule_identity_status')
+                  'blob_sha', 'rule_identity_basis', 'rule_identity_status', 'operation')
 _RAW_REF_FIELDS = ('line_no', 'record_id', 'parent_message_id', 'json_pointer')
 
 
@@ -43,7 +43,7 @@ def _display_metadata(raw):
     for field, limit in (('call_id', FIELD_CHARS), ('cwd', CWD_CHARS),
                          ('turn_id', FIELD_CHARS), ('context_basis', FIELD_CHARS)):
         result[field] = _bounded_text(value.get(field), limit, field, truncated)
-    if value.get('event') in ('skill_file_read', 'skill_script_requested'):
+    if value.get('event') in ('skill_file_read', 'skill_script_requested', 'skill_script_receipt'):
         for field in ('tool_name', 'request_status'):
             result[field] = _bounded_text(value.get(field), FIELD_CHARS, field, truncated)
     raw_ref = {}

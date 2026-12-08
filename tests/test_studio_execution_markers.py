@@ -123,3 +123,64 @@ def test_codebuddy_repl_literal_bash_call_only():
     assert skill_script_markers('repl', {'code': 'const r = await Bash({command: '+json.dumps(CMD)+'});'})[0]['path']=='mesh_xray.py'
     assert not skill_script_markers('repl', {'code': '// await Bash({command: "python3 mesh_xray.py"})'})
     assert not skill_script_markers('repl', {'code': 'await Write({content: "python3 mesh_xray.py"})'})
+
+
+SHOT = 'python3 blender/tools/shot-replication/shot_dna_gate.py validate-dna --dna /private/recipe'
+BATCH = ('const cwd="/test/repo"; const cmds='
+         + json.dumps([['inspect','ls'],['validation',SHOT+'; ffprobe /private/file'],['extras','ls']])
+         + ';for(const [i,r] of (await Promise.allSettled(cmds.map(([_,cmd])=>tools.exec_command('
+           '{cmd,workdir:cwd,max_output_tokens:3300})))).entries()){text(cmds[i][0]);text(r.value?.output??r.reason);}')
+
+
+@pytest.mark.parametrize(('label','body','status','count'), [
+    ('c1','inspect\nignored\nvalidation\nDNA_VALID\nother stdout\nextras\nignored',None,1),
+    ('unpaired','inspect\nvalidation\nDNA_VALID\nextras',None,0),
+    ('c1','inspect\nDNA_VALID\nvalidation\nwrong output\nextras',None,0),
+    ('c1','inspect\nvalidation\nDNA_VALID\nvalidation\nextras',None,0),
+    ('c1','inspect\nvalidation\nDNA_INVALID:\nextras',None,0),
+    ('c1','inspect\nvalidation\nDNA_VALID\nextras',1,0),
+])
+def test_native_codex_index_pairs_only_receipt_in_matching_batch_section(tmp_path,label,body,status,count):
+    cache, root = tmp_path/'cache', tmp_path/'root'
+    root.mkdir()
+    p = root/'session.jsonl'
+    rows = [
+        dict(type='session_meta',timestamp=START,payload={'id':'shot-test','cwd':'/repo'}),
+        dict(type='response_item',timestamp=TS,payload={'type':'custom_tool_call','name':'exec','call_id':'c1','input':BATCH}),
+        dict(type='response_item',timestamp='2026-12-01T00:00:02Z',
+             payload=dict(type='custom_tool_call_output',call_id=label,output={'output':body, 'exit_code':status})),
+    ]
+    p.write_text(''.join(json.dumps(row)+'\n' for row in rows))
+    with HistoryReader('codex',root,cache) as reader:
+        reader.refresh()
+    options = dict(start=START,end='2026-12-03T00:00:00Z',data_dir=cache,sources='codex')
+    got = omni_markers(**options)
+    assert sorted(x['event'] for x in got['items']) == ['skill_script_receipt']*count + ['skill_script_requested']
+    assert all(x['operation']=='validate-dna' for x in got['items'])
+    assert not any('DNA_VALID' in repr(x) or 'private' in repr(x) or 'validation' in repr(x) for x in got['items'])
+
+
+@pytest.mark.parametrize('command', [
+    'python3 /other/shot_dna_gate.py validate-dna --dna x',
+    'python3 blender/tools/shot-replication/shot_dna_gate.py --help',
+    SHOT+' --help',
+    'python3 blender/tools/shot-replication/shot_dna_gate.py list-hands',
+    'echo '+SHOT,
+])
+def test_unrelated_commands_not_shot_requests(command):
+    assert skill_script_markers('exec_command', {'cmd':command}) == []
+
+
+def test_other_gate_receipts_require_their_native_outputs():
+    from history_core.trace_markers import shot_gate_receipt_context, shot_gate_receipt_marker
+    commands = [
+        (SHOT.replace('validate-dna','check-gate')+' --candidate x',
+         '{"summary":{"passed":true,"failure_count":0},"failures":[]}', 'check-gate'),
+        ('python3 blender/tools/shot-replication/motion_timeline_gate.py --blend x --dna x --out x',
+         'Motion Timeline Gate | Blender=5.0 | Blend=/private\nSTATUS: GATE_PASS','motion-timeline'),
+    ]
+    for cmd, receipt, operation in commands:
+        ctx = shot_gate_receipt_context('exec_command', {'cmd':cmd}, '')
+        assert shot_gate_receipt_marker(ctx, receipt, False)[0]['operation'] == operation
+        assert not shot_gate_receipt_marker(ctx, 'DNA_VALID', False)
+        assert not shot_gate_receipt_marker(ctx, receipt, True)

@@ -61,7 +61,7 @@ def parser_for(source):
 
 
 # Shared marker semantics; ZCode projects live and has no persistent marker cache.
-STUDIO_MARKER_REVISION = 3
+STUDIO_MARKER_REVISION = 4
 
 # Bump a source's version when its parser gains or changes recorded evidence so
 # existing derived caches reparse instead of silently keeping stale messages.
