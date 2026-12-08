@@ -1,5 +1,7 @@
 # Work index
 
+- **跨仓三维资产生产接入（SpecMesh 主计划）**：[计划](../specmesh/plans/tripo-first-3d-asset-pipeline-20261208/task_plan.md) / [依据](../specmesh/plans/tripo-first-3d-asset-pipeline-20261208/findings.md) / [状态](../specmesh/plans/tripo-first-3d-asset-pipeline-20261208/progress.md)。Tripo MCP 保持默认生成主链；TRELLIS 静态后处理、Spellcast 独立批量支线、Earth 沙地子世界按独立门禁验收，目标仓库尚未修改。
+
 - **记忆插件迁移到 TraceMesh**：[计划](memory-plugin-migration-20261126/task_plan.md) / [状态](memory-plugin-migration-20261126/progress.md)。CM 退出记忆与回执传递职责，既有 DSH 插件独立迁入，数据目录保持兼容；[原研发记录](dsh-companion-memory/findings.md) 保留原日期与证据。
 
 - **按需上下文恢复与 SpecMesh 同步**：[计划](context-gap-20261126/task_plan.md) / [状态](context-gap-20261126/progress.md)。复用压缩、召回与交接；无缺口零检索，旧历史不晋升当前事实，去重回执由调用方携带。
@@ -46,3 +48,4 @@
 - [daily-activity](daily-activity/task_plan.md)：明确日期/时区的跨来源无头活动证据与 mcode v2（源码与验收完成，未安装/部署）。
 
 - [web-briefing-window](web-briefing-window/task_plan.md)：网页日简报改用消息日期/时区窗口，移除跨日审计与累计用量污染。
+
