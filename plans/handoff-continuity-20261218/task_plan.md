@@ -26,4 +26,6 @@ Extend the existing task anchor, task guard and bundled SpecMesh. Preserve the o
 
 ## Next Action
 
-Implement the explicit continuation plan and runtime adapters, integrate with task guard, then run targeted and repository-required regressions before normal push.
+Source implementation, independent review and publication are complete; verified
+commit identity and the inherited regression failure are recorded in `progress.md`.
+Next, select a real Blender scene and native host for application acceptance.

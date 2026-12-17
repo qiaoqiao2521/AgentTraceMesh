@@ -5,8 +5,9 @@
 Source implementation and targeted validation are complete. Root regressions pass
 with the repository CI timezone. The isolated bundled SpecMesh suite retains one
 reproduced baseline failure described below; its all-green gate remains open.
-The authorized publication target is the existing `main` branch. Remote commit
-identity is verified during delivery, separately from installation or acceptance.
+Source was published to the existing `main` branch and its identity was verified
+through both GitHub and an ordinary Git fetch. This is separate from installation
+or application acceptance.
 
 ## Done
 
@@ -68,6 +69,21 @@ Blender scene validity.
   No Map implementation, fixture or acceptance threshold was weakened. This is an
   open pre-existing retrieval defect, so a fully green SpecMesh CI is not claimed.
 
+## Delivery
+
+- On 2026-12-18, source commit
+  `f45aa4a88a1d94f7ed1c05b73c00f1efc7e4dca9` was published to `main` through the
+  selected GitHub connector with expected parent
+  `3f434e1b69e308d95c4d58dbc39e7ddbaf2dc911` and no force update.
+- The GitHub branch read and ordinary Git fetch both returned that commit. The
+  remote tree `f2b2160dd4126d6abdc6152da38def3a04138531` exactly matched the reviewed
+  local index; the local main branch was aligned without changing file content.
+- Independent final review found no new source blocker and confirmed all changed
+  paths stayed inside the task anchor. The existing SpecMesh Map defect remains
+  open. This closeout changes only the plan/progress record, not executable code.
+- No push workflow run was returned by the GitHub API at the delivery checks.
+  A remote CI pass is not claimed; the table above records local execution.
+
 ## Still Unverified
 
 - Real Blender and native host behavior; no production asset or host installation is selected in this source task.
@@ -81,6 +97,6 @@ pending — optional knowledge-workflow configuration unavailable; owner: projec
 
 ## Next Action
 
-Publish the reviewed source to the existing main branch and verify its remote
-identity. Then select a real short Blender scene and native host for application
-acceptance; keep those results unresolved until actual evidence exists.
+Select a real short Blender scene and native host for application acceptance;
+keep those results unresolved until actual evidence exists. Track the inherited
+Map ranking defect separately from this completed source handoff.
