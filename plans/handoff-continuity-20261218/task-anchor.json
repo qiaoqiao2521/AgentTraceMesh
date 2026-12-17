@@ -1,0 +1,48 @@
+{
+  "schema": "tracemesh.task-anchor.v1",
+  "task": {
+    "task_id": "handoff-continuity-20261218",
+    "goal": "Implement and push the reviewed minimal handoff continuity upgrade in the shared TraceMesh source repository.",
+    "source": {
+      "ref": "current-user-message:2026-12-18",
+      "quote": "开工push吧 @GitHub"
+    },
+    "constraints": [
+      "Reuse the existing task anchor and bundled SpecMesh schemas; no second goal/criteria authority.",
+      "Keep Python runtime standard-library-only and history private/read-only.",
+      "Explicit opt-in execution and recovery only; no host installation or production asset changes.",
+      "Keep real Blender/native-host acceptance unknown without actual evidence."
+    ],
+    "allowed_write_scope": [
+      "history_core/task_continuity.py",
+      "history_core/continuity_state.py",
+      "history_core/asset_checkpoint.py",
+      "history_core/task_guard.py",
+      "history_core/__main__.py",
+      "audit/handoff.py",
+      "tests/test_task_continuity.py",
+      "tests/test_continuity_state.py",
+      "tests/test_asset_checkpoint.py",
+      "tests/test_task_guard.py",
+      "specmesh/specmesh_port/handoff.py",
+      "specmesh/tests/test_handoff.py",
+      "specmesh/docs/CODEKIT-INTEGRATION.md",
+      "docs/task-continuity.md",
+      "docs/task-guard.md",
+      "docs/ARCHITECTURE.md",
+      "docs/DECISIONS.md",
+      "PROJECT.md",
+      "plans/handoff-continuity-20261218"
+    ],
+    "criteria": {
+      "compatibility": "Existing anchor digests, CLI behavior and SpecMesh handoff v1 remain compatible.",
+      "uncertainty": "Explicit unresolved work and decision rationale are source-bound and cannot imply verified completion.",
+      "gates": "Startup and completion checks bind current assets, check recipe, environment and anchor; existing independent review coverage remains required.",
+      "recovery": "Binary checkpoints verify, restore safely and reject corruption or stale concurrent activation.",
+      "delivery": "Meaningful regressions and independent review pass, then normal push is verified against the remote commit."
+    }
+  },
+  "corrections": [],
+  "parent_digest": null,
+  "digest": "bc70468d5e578a07923f0509c2c50c1278228a1cac6b5fcee9033ddbd37b8418"
+}

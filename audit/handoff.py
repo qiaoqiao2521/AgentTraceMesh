@@ -256,6 +256,13 @@ def render_handoff(payload: Dict[str, Any], detail: str = "standard") -> str:
             "Use the current anchor before historical candidates; review the original local contract before acting.",
             "", "HISTORICAL SESSION (context only)",
         ]
+        continuity = payload.get("task_continuity")
+        if isinstance(continuity, dict):
+            insertion = lines.index("HISTORICAL SESSION (context only)")
+            lines[insertion:insertion] = [
+                "CURRENT CONTINUATION (explicit metadata; unrecorded is not verified)",
+                json.dumps(continuity, ensure_ascii=False, sort_keys=True), "",
+            ]
     constraints = payload.get("constraints") or []
     if constraints:
         lines.append("constraints:")
@@ -375,6 +382,19 @@ def attach_task_anchor(bundle, anchor):
     clean = _redact(anchor)
     bundle["task_anchor"] = clean
     bundle["payload"]["task_anchor"] = clean
+    bundle["compact"] = render_handoff(bundle["payload"], "compact")
+    bundle["standard"] = render_handoff(bundle["payload"], "standard")
+    return bundle
+
+
+def attach_task_continuity(bundle, continuation):
+    """Append a bounded display view; it never executes checks or changes authority."""
+    from history_core.evidence import _redact
+    if continuation.get("anchor_digest") != bundle.get("task_anchor", {}).get("digest"):
+        raise ValueError("continuation does not match selected task anchor")
+    clean = _redact(continuation)
+    bundle["task_continuity"] = clean
+    bundle["payload"]["task_continuity"] = clean
     bundle["compact"] = render_handoff(bundle["payload"], "compact")
     bundle["standard"] = render_handoff(bundle["payload"], "standard")
     return bundle

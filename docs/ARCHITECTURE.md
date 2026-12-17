@@ -20,6 +20,8 @@ A dependency-free Python HTTP server indexes local Agent histories into per-sour
 
 Task intent remains explicit host-selected state, separate from the history index and project knowledge. Optional [task guard](task-guard.md) observes local Git net changes and emits revision-bound review inputs; the native stdin adapter does not launch or intercept arbitrary host execution.
 
+`continuity_state.py` validates explicit next-action/uncertainty/decision/constraint metadata against that same anchor. The opt-in `task_continuity.py` execution adapter runs only selected checks with `--execute`, binds receipts to current selected assets (including ignored binaries), checker identity and declared environment, and reuses task-guard review. `asset_checkpoint.py` streams explicitly selected files into verified immutable snapshots, restores only new directories and CAS-updates a selected active pointer. No reader, history export or hook automatically runs these commands. See [continuity boundaries](task-continuity.md).
+
 ## Entry Points
 
 - `python3 app.py` starts the server, registers available source backends, begins indexing, and serves `static/` on port 8787 by default.

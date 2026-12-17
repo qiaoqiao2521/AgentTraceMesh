@@ -92,7 +92,7 @@ def _file_receipt(root, relative, remaining):
     return {"kind": "file", "mode": stat.S_IMODE(after.st_mode), "sha256": hashlib.sha256(data).hexdigest()}, len(data)
 
 
-def observe(packet, root, baseline):
+def observe(packet, root, baseline, *, asset_paths=(), asset_baseline=None):
     anchor = validate(packet)
     root = root_path(root)
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", baseline):
@@ -109,7 +109,19 @@ def observe(packet, root, baseline):
         untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
         return tracked, index, staged, untracked
     first = footprint()
-    paths = sorted(_paths(first[0]) | _paths(first[2]) | _paths(first[3]))
+    selected_assets = set(asset_paths)
+    asset_records = {}
+    asset_changes = set()
+    if selected_assets:
+        # Explicit selection includes Git-ignored binary assets. Their bytes
+        # must participate in review identity even when Git sees no path.
+        from .asset_checkpoint import inventory
+        asset_records = inventory(root, list(asset_paths), allow_missing=True)["files"]
+        if asset_baseline is not None:
+            if not isinstance(asset_baseline, dict) or set(asset_baseline) != selected_assets:
+                raise ValueError("asset baseline does not match selected files")
+            asset_changes = {name for name in selected_assets if asset_records[name] != asset_baseline[name]}
+    paths = sorted(_paths(first[0]) | _paths(first[2]) | _paths(first[3]) | asset_changes)
     if len(paths) > MAX_PATHS:
         raise ValueError("too many changed paths; use a clean task worktree")
     records, outside, unknown = {}, [], []
@@ -124,8 +136,17 @@ def observe(packet, root, baseline):
             # Do not open bytes of files outside declared scope.
             continue
         try:
-            records[name], count = _file_receipt(root, name, remaining)
-            remaining -= count
+            if name in selected_assets:
+                # Only the explicit continuation adapter opts selected binary
+                # assets into streaming observation. Legacy limits stay intact.
+                item = asset_records[name]
+                if item["kind"] == "absent":
+                    records[name] = item
+                else:
+                    records[name] = {key: item[key] for key in ("kind", "mode", "sha256")}
+            else:
+                records[name], count = _file_receipt(root, name, remaining)
+                remaining -= count
         except (OSError, ValueError):
             unknown.append(name)
     if first != footprint() or head != git(root, "rev-parse", "HEAD").decode().strip():
@@ -133,6 +154,9 @@ def observe(packet, root, baseline):
     body = {"anchor_digest": anchor["digest"], "root": str(root), "baseline": baseline,
             "head": head, "paths": paths, "outside_scope": outside, "unobserved": unknown,
             "index_sha256": hashlib.sha256(first[1]).hexdigest(), "files": records}
+    if selected_assets:
+        body["asset_files"] = asset_records
+        body["asset_baseline_digest"] = digest(asset_baseline) if asset_baseline is not None else None
     return {**body, "observation_digest": digest(body),
             "status": "blocked" if outside or unknown else "scope_observed",
             "limits": "Net Git footprint only; ignored files, external writes and concurrent changes are not fully observed."}
@@ -228,8 +252,33 @@ def hook(event, *, host, environ):
             return {}
         packet = validate(read_packet(contract))
         kind = event.get("hook_event_name")
+        continuation_path = environ.get("TRACEMESH_TASK_CONTINUITY_PLAN")
+        startup_path = environ.get("TRACEMESH_TASK_STARTUP")
+        continuation = None
+        if startup_path and not continuation_path:
+            raise ValueError("startup receipt requires a selected continuation plan")
+        if continuation_path:
+            from .continuity_state import validate_plan, plan_view
+            if not Path(continuation_path).is_absolute() or (startup_path and not Path(startup_path).is_absolute()):
+                raise ValueError("continuation plan and receipt paths must be absolute")
+            continuation = validate_plan(packet, read_packet(continuation_path))
+
+        def startup_status():
+            if not startup_path:
+                return {"status": "blocked", "errors": ["startup_receipt_not_recorded"]}
+            from .task_continuity import read_receipt, verify_startup
+            return verify_startup(packet, root, baseline, continuation, read_receipt(startup_path))
+
         if (kind == "SessionStart" and event.get("source") in ("startup", "resume", "compact")) or kind == "UserPromptSubmit":
-            return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": context(packet)}}
+            message = context(packet)
+            if continuation is not None:
+                from .evidence import redact_text
+                message += "\nSelected continuation (metadata, not acceptance):\n" + redact_text(json.dumps(plan_view(packet, continuation), ensure_ascii=False))
+                current = startup_status()
+                message += "\nStartup receipt: " + current["status"] + "; " + ", ".join(current["errors"])
+                if len(message) > MAX_CONTEXT:
+                    raise ValueError("selected context exceeds hook limit; use explicit continuity CLI")
+            return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": message}}
         if kind == "PreToolUse":
             name, args = event.get("tool_name"), event.get("tool_input")
             if name not in ("Write", "Edit", "MultiEdit", "apply_patch"):
@@ -245,16 +294,38 @@ def hook(event, *, host, environ):
                 paths = [args.get("file_path")]
             if not paths:
                 raise ValueError("no recognized write paths")
+            if continuation is not None and startup_status()["status"] == "blocked":
+                return {"hookSpecificOutput": {"hookEventName": kind, "permissionDecision": "deny",
+                        "permissionDecisionReason": "Selected continuation has no current successful startup receipt. Run the explicit startup/resume checks."}}
             denied = []
             for value in paths:
                 name = _relative(root, value, cwd)
                 if not _matches_scope(name, packet["task"]["allowed_write_scope"]):
+                    denied.append(name)
+                elif continuation is not None and name not in continuation["next_action"]["write_paths"]:
                     denied.append(name)
             if denied:
                 return {"hookSpecificOutput": {"hookEventName": kind, "permissionDecision": "deny",
                         "permissionDecisionReason": "Outside current task scope: " + ", ".join(denied)}}
             return {}
         if kind == "Stop":
+            if continuation is not None:
+                from .task_continuity import read_receipt, verify_finish
+                finish_path = environ.get("TRACEMESH_TASK_FINISH")
+                result = startup_status()
+                if result["status"] != "blocked" and finish_path:
+                    if not Path(finish_path).is_absolute():
+                        raise ValueError("completion receipt path must be absolute")
+                    result = verify_finish(packet, root, baseline, continuation,
+                                           read_receipt(startup_path), read_receipt(finish_path))
+                elif result["status"] != "blocked":
+                    result = {"status": "blocked", "errors": ["completion_receipt_not_recorded"]}
+                if result["status"] == "blocked":
+                    message = "Selected continuation is not complete: " + ", ".join(result["errors"])
+                    if event.get("stop_hook_active") is False:
+                        return {"decision": "block", "reason": message}
+                    return {"systemMessage": message + "; keep unresolved items visible; no repeated auto-continue."}
+                return {"systemMessage": "Selected continuation checks and review are current. Visual/customer acceptance is separate; do not infer it."}
             observation = observe(packet, root, baseline)
             if observation["status"] == "blocked":
                 warning = "TraceMesh actual Git scope/evidence check blocked. Review these paths; do not revert user changes: " + ", ".join(observation["outside_scope"] + observation["unobserved"])
@@ -292,6 +363,10 @@ def hook_config(host):
 
 def main(argv=None):
     from .context_cli import read_packet
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "continuity":
+        from .task_continuity import main as continuity_main
+        return continuity_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("observe", "review", "check"):

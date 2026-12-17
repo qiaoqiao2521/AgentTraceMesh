@@ -83,6 +83,23 @@ stale HEAD, content modified at the same HEAD, missing dirty files, hash mismatc
 or if the task was declared cancelled. Handoff material is a structured continuity report, not an
 automatic execution grant or daemon scheduler.
 
+Explicit task declarations also use the existing v1 fields. In `task_plan.md`, `findings.md` and
+`progress.md`, sections such as `Still Unverified`, `Open Questions`, `Pending Verification`,
+`Pending Acceptance`, `未验证`, `待确认`, `未决问题` and `待验收` populate `work_summary.unknown`.
+`Decision + Rationale`, `Decisions`, `决定与理由` and `决策与理由` preserve task-local decisions
+alongside the durable decision document. Each statement retains its original text, line and file hash;
+ordinary prose and fenced examples do not create inferred verification results. The finite heading
+aliases are declared in `handoff.py`.
+
+`Success`, `Success Criteria`, `Done Criteria`, `Acceptance Criteria` and their supported Chinese
+headings preserve acceptance targets in the existing `goals` statements; they remain
+`asserted_candidate`, not passed checks. `Next Action`, `Single Next Action` and supported Chinese
+next-step headings use the existing sole-next-step selection. An empty unknown list means no explicit
+declaration was extracted, not that every item has been verified. The text view says `not recorded`.
+`ready` / `executable` retain their material-consumption meaning and never establish task completion
+or external acceptance. No schema version, required file or execution authority is added. Updated
+source declarations remain subject to the same live-material comparison before consumption.
+
 The consumer independently supplies its trusted task selection. Generation accepts extra files
 through `prepare_handoff(request, paths=[...])`; use the same files at verification. CLI equivalents
 are repeatable `--scope-path src/example.py` and required `--task-path plans/example` when verifying.

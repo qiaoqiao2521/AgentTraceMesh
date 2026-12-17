@@ -1,5 +1,31 @@
 # Decisions
 
+## 2026-12-18 — Bind continuation evidence to the existing task authority
+
+Decision: keep `tracemesh.task-anchor.v1` and `specmesh.handoff.v1` compatible.
+Represent the next action, explicit unknowns, scoped constraint explanations and
+decision rationale in a selected continuation plan. The plan references existing
+criteria; it cannot replace them or retire an active user constraint. Bound summaries
+keep omission counts, while complete evidence stays in the selected local files.
+
+Why: historical conclusions do not prove current applicability, and a previous
+session's startup success is not evidence that the current revision is complete.
+Bind actual check results to the anchor, plan, selected assets, executable and
+checker identities, declared environment and existing independent review coverage.
+Keep startup checks separate from completion checks; no process exit code proves
+visual quality, reviewer identity or customer acceptance.
+
+Recovery: use an explicit streaming file adapter to create and verify immutable
+snapshots, restore only into a new directory, and activate a verified candidate
+with the revision captured at startup. This preserves work and detects competing
+publications without making the history reader an execution gateway. External
+asset dependencies must be selected explicitly; filesystem publication is not a
+transaction across Blender, render farms or arbitrary external side effects.
+
+Boundaries: execution and native hooks remain opt-in, old paths remain read-only,
+and no installation or real media acceptance is implied by source tests. See
+[continuation](task-continuity.md) and the [validation record](../plans/handoff-continuity-20261218/progress.md).
+
 ## 2026-12-07 — Keep task correction outside historical compression
 
 Extend the explicit task anchor with opt-in native hooks, a fixed baseline Git footprint and independent semantic review inputs. Do not use historical recall as current authority, infer acceptance from scope alone or force global runtime enforcement. A new user correction or observed code change invalidates earlier review. See [task guard](task-guard.md).

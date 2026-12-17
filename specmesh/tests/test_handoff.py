@@ -122,6 +122,113 @@ class HandoffTests(unittest.TestCase):
         self.assertTrue(v_res["executable"])
         self.assertEqual(v_res["state"], "ready")
 
+    def test_explicit_unverified_sections_preserve_source(self):
+        cases = (
+            ("task_plan.md", "Still Unverified", "- Smoke result has not been checked."),
+            ("findings.md", "Open Questions", "- Which rig revision applies?"),
+            ("progress.md", "未验证", "- 尚未核对肩部动作。"),
+            ("findings.md", "待确认", "- 需确认客户选定的材质。"),
+            ("task_plan.md", "未决", "- 下一版采用哪个骨架？"),
+            ("progress.md", "待验收", "- 等待本轮画面验收。"),
+        )
+        for filename, heading, declaration in cases:
+            with self.subTest(filename=filename, heading=heading):
+                path = self.task / filename
+                original = path.read_bytes()
+                try:
+                    raw = original + f"\n## {heading}\n{declaration}\n".encode("utf-8")
+                    path.write_bytes(raw)
+                    result = self.service.prepare_handoff(self.request)
+                    self.assertEqual(result["schema_version"], "specmesh.handoff.v1")
+                    self.assertTrue(result["executable"])
+                    self.assertEqual(len(result["work_summary"]["unknown"]), 1)
+                    row = result["work_summary"]["unknown"][0]
+                    line = raw.decode("utf-8").splitlines().index(declaration) + 1
+                    self.assertEqual(row, {
+                        "text": declaration, "authority": "asserted_candidate",
+                        "source": {"path": f"plans/fixture-task/{filename}",
+                                   "line_start": line, "line_end": line,
+                                   "sha256": hashlib.sha256(raw).hexdigest()},
+                    })
+                    self.assertIn(declaration, render_handoff(result))
+                    verified = self.service.verify_handoff(
+                        result, self.root, task_path=self.request["task_path"])
+                    self.assertTrue(verified["verified"])
+                finally:
+                    path.write_bytes(original)
+
+    def test_task_decisions_and_criteria_remain_source_bound_declarations(self):
+        declarations = (
+            ("task_plan.md", "Decision + Rationale", "- Keep the rig because the approved poses depend on it."),
+            ("findings.md", "决策与理由", "- 保留底图，因为客户已确认构图。"),
+            ("progress.md", "Decisions", "- Use the preserved function because the regression covers it."),
+        )
+        for filename, heading, declaration in declarations:
+            path = self.task / filename
+            path.write_text(path.read_text(encoding="utf-8") + f"\n## {heading}\n{declaration}\n", encoding="utf-8")
+        plan_path = self.task / "task_plan.md"
+        criterion = "- Hand contact distance must stay below 0.05 m."
+        plan_path.write_text(
+            plan_path.read_text(encoding="utf-8").replace("## Next\n", "## Single Next Action\n")
+            + f"\n## Done Criteria\n{criterion}\n", encoding="utf-8")
+        progress_path = self.task / "progress.md"
+        chinese_criterion = "- 用户已确认的保护区保持一致。"
+        progress_path.write_text(progress_path.read_text(encoding="utf-8")
+                                 + f"\n## 验收标准\n{chinese_criterion}\n", encoding="utf-8")
+
+        result = self.service.prepare_handoff(self.request)
+        self.assertEqual(result["next_step"]["statement"]["text"], "Execute step one.")
+        self.assertEqual(result["schema_version"], "specmesh.handoff.v1")
+        decision_rows = {row["text"]: row for row in result["decisions"]}
+        for filename, _, declaration in declarations:
+            raw = (self.task / filename).read_bytes()
+            row = decision_rows[declaration]
+            self.assertEqual(row["authority"], "asserted_candidate")
+            self.assertEqual(row["source"]["path"], f"plans/fixture-task/{filename}")
+            self.assertEqual(row["source"]["line_start"], raw.decode("utf-8").splitlines().index(declaration) + 1)
+            self.assertEqual(row["source"]["sha256"], hashlib.sha256(raw).hexdigest())
+        goals = {row["text"]: row for row in result["goals"]}
+        for declaration in (criterion, chinese_criterion):
+            self.assertEqual(goals[declaration]["authority"], "asserted_candidate")
+            self.assertIn(declaration, render_handoff(result))
+        self.assertFalse(any(row["is_external"] for row in result["evidence_bindings"]))
+        self.assertNotIn("success_criteria", result)
+
+    def test_legacy_empty_unknown_means_not_recorded(self):
+        result = self.service.prepare_handoff(self.request)
+        self.assertEqual(result["schema_version"], "specmesh.handoff.v1")
+        self.assertTrue(result["executable"])
+        self.assertEqual(result["work_summary"]["unknown"], [])
+        rendered = render_handoff(result)
+        self.assertIn("### Unknown\n- not recorded", rendered)
+        self.assertNotIn("### Unknown\n- none", rendered)
+        self.assertIn("not execution authority, task completion or external acceptance", rendered)
+        self.assertTrue(self.service.verify_handoff(
+            result, self.root, task_path=self.request["task_path"])["verified"])
+
+    def test_ordinary_prose_and_fenced_headings_do_not_infer_unknowns(self):
+        path = self.task / "findings.md"
+        path.write_text(path.read_text(encoding="utf-8") + (
+            "\n## Notes\nMaybe verified; an unknown issue might remain.\n"
+            "```markdown\n## Open Questions\n- Quoted example only.\n```\n"
+        ), encoding="utf-8")
+        result = self.service.prepare_handoff(self.request)
+        self.assertEqual(result["work_summary"]["unknown"], [])
+        self.assertNotIn("Quoted example only.", [row["text"] for row in result["decisions"]])
+
+    def test_unverified_declaration_change_invalidates_same_head_handoff(self):
+        path = self.task / "findings.md"
+        raw = path.read_text(encoding="utf-8") + "\n## Open Questions\n- Which rig revision applies?\n"
+        path.write_text(raw, encoding="utf-8")
+        result = self.service.prepare_handoff(self.request)
+        self.assertEqual(len(result["work_summary"]["unknown"]), 1)
+        path.write_text(raw.replace("Which rig revision applies?", "Which material revision applies?"), encoding="utf-8")
+        self.assertEqual(subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True).strip(), self.head)
+        verified = self.service.verify_handoff(result, self.root, task_path=self.request["task_path"])
+        self.assertFalse(verified["executable"])
+        self.assertIn("live_material_mismatch", [issue["code"] for issue in verified["issues"]])
+
     def test_handoff_staged_and_unstaged_preservation(self):
         # Create a file that is staged AND unstaged
         self.scope_paths = ["work.txt"]

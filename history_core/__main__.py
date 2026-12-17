@@ -105,6 +105,9 @@ def _recall_main(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'checkpoint':
+        from .asset_checkpoint import main as checkpoint_main
+        return checkpoint_main(argv[1:])
     if argv and argv[0] == 'task-guard':
         from .task_guard import main as guard_main
         return guard_main(argv[1:])
@@ -143,7 +146,9 @@ def main(argv=None):
                 '  python3 -m history_core recall --help\n'
                 '  python3 -m history_core context --help\n'
                 '  python3 -m history_core contract --help\n'
-                '  python3 -m history_core task-guard --help'))
+                '  python3 -m history_core task-guard --help\n'
+                '  python3 -m history_core task-guard continuity --help\n'
+                '  python3 -m history_core checkpoint --help'))
     parser.add_argument("--source", type=canonical_source, choices=SOURCES, required=True)
     parser.add_argument("--source-path", type=Path, required=True, help="Explicit sessions directory or native SQLite file")
     parser.add_argument("--data-dir", type=Path, help="Separate derived cache; file sources and AGY default to XDG cache")
@@ -200,6 +205,7 @@ def main(argv=None):
     transfer = commands.add_parser("handoff")
     transfer.add_argument("session_id")
     transfer.add_argument('--task-contract', type=Path, help='Explicit current-task anchor; separate from historical goals')
+    transfer.add_argument('--continuity-plan', type=Path, help='Explicit next action and unresolved state; requires --task-contract')
     transfer.add_argument("--include-plans", action="store_true", help="Explicitly include bounded project-file candidates; not verified decisions")
     transfer.add_argument('--context-request', type=Path, help='Optional current task gaps; keeps historical handoff facts separate')
     transfer.add_argument('--context-previous', type=Path, help='Previous context receipt; requires --context-request')
@@ -284,12 +290,19 @@ def main(argv=None):
             if args.date:
                 result.update(date=args.date, timezone=args.timezone)
         elif args.command == "handoff":
+            if args.continuity_plan and not args.task_contract:
+                raise ValueError('continuity_plan_requires_task_contract')
             result = reader.handoff(args.session_id, include_plans=args.include_plans)
             if args.task_contract:
                 from .context_cli import read_packet
                 from .task_anchor import anchor_view
                 from audit.handoff import attach_task_anchor
-                result = attach_task_anchor(result, anchor_view(read_packet(args.task_contract)))
+                anchor = read_packet(args.task_contract)
+                result = attach_task_anchor(result, anchor_view(anchor))
+                if args.continuity_plan:
+                    from .continuity_state import plan_view
+                    from audit.handoff import attach_task_continuity
+                    result = attach_task_continuity(result, plan_view(anchor, read_packet(args.continuity_plan)))
             if args.context_request:
                 from .context_cli import attach_handoff, read_packet, recover
                 recovery = recover(read_packet(args.context_request, limit=128 * 1024),

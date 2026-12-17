@@ -2,6 +2,8 @@
 
 本入口补足 [task-anchor](task-anchor.md)，继续复用 v1 契约，不另建数据库、不自动扫描会话、不改写用户的原始提示。宿主拥有执行权，TraceMesh 提供选择性校准和证据。适用于 Linux/WSL 下明确的单任务 Git worktree；其他宿主先走显式 CLI，不伪造通用钩子。
 
+需要未决问题、决策理由、实际启动/完成检查或二进制资产恢复时，使用显式 [continuity 扩展](task-continuity.md)。旧锚点、observe/review/check 和未选择扩展的宿主行为保留；扩展可将 Git 忽略资产纳入版本绑定与逐路径审阅，不改变历史读取的只读边界。
+
 ## 1. 激活一项任务
 
 沿用 task-anchor.md 的 seal 创建契约；请用无预存改动的专用工作树，确认原始用户需求与验收项。以下在操作者 shell 执行（不是项目全局设置）：

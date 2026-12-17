@@ -22,6 +22,29 @@ from .snapshot import DocumentSnapshot, MAX_DOCUMENT_BYTES
 
 HANDOFF_SCHEMA_VERSION = "specmesh.handoff.v1"
 
+# These are explicit Markdown sections, not a classifier for arbitrary prose.
+# Keep the v1 statement shape so every declaration retains its source identity.
+UNVERIFIED_HEADINGS = (
+    "Unknown", "Unknowns", "Still Unverified", "Unverified", "Open Questions",
+    "Still Unverified / Open Questions", "Pending Verification", "Pending Acceptance",
+    "未验证", "未验证项", "待验证", "待确认", "未决", "未决问题", "待验收",
+    "未验证 / 未决问题",
+)
+DECISION_HEADINGS = (
+    "Decision", "Decisions", "Decision + Rationale", "Decisions + Rationale",
+    "Decision and Rationale", "Decisions and Rationale",
+    "决定与理由", "决策与理由", "决策理由", "本轮决定", "本轮决策",
+)
+ACCEPTANCE_HEADINGS = (
+    "Success", "Success Criteria", "Done Criteria", "Acceptance Criteria",
+    "成功标准", "完成标准", "验收标准", "量化退出条件",
+    "冻结验收清单（全部满足才关闭 S1）",
+)
+NEXT_HEADINGS = (
+    "Next", "Next Step", "Next Action", "Single Next Action",
+    "下一步", "唯一下一步", "本轮单一动作",
+)
+
 
 def compute_scope_fingerprint(
     observed_head: str | None,
@@ -258,7 +281,7 @@ def build_handoff(
     declared_status = []
 
     if project:
-        goals += project.statements("Why", "User Intent")
+        goals += project.statements("Why", "User Intent", "Success")
         constraints += project.statements("Constraints", "Non-goals")
     if decisions_doc:
         for heading in decisions_doc.sections:
@@ -272,13 +295,21 @@ def build_handoff(
         remaining_work += task_plan.statements("Remaining", "待完成")
         blockers += task_plan.statements("Issues", "Blockers")
         declared_status += task_plan.statements("Status", "状态与唯一下一步")
-        next_steps += task_plan.statements("Next", "Next Step")
+        next_steps += task_plan.statements(*NEXT_HEADINGS)
     if progress:
         blockers += progress.statements("Issues", "Blockers")
         declared_status += progress.statements("Current")
         completed += progress.statements("Done")
         remaining_work += progress.statements("Remaining", "待完成")
-        next_steps = progress.statements("Next", "Next Step") or next_steps
+        next_steps = progress.statements(*NEXT_HEADINGS) or next_steps
+
+    for source in (task_plan, findings, progress):
+        if source is not None:
+            unknown_items += source.statements(*UNVERIFIED_HEADINGS)
+            decisions += source.statements(*DECISION_HEADINGS)
+            # v1 has no separate criteria field. Preserve explicit acceptance
+            # targets as asserted goals; their presence never certifies a result.
+            goals += source.statements(*ACCEPTANCE_HEADINGS)
 
     for b in blockers:
         b_text = str(b["text"]).casefold()
@@ -473,6 +504,7 @@ def render_handoff(handoff: dict[str, object]) -> str:
         "# SpecMesh handoff v1",
         f"state: {_visible(handoff['state'])}",
         f"executable: {str(handoff['executable']).lower()}",
+        "readiness: continuity material only; not execution authority, task completion or external acceptance.",
     ]
     baseline = handoff["baseline"]
     lines += [
@@ -528,7 +560,7 @@ def render_handoff(handoff: dict[str, object]) -> str:
 
     lines.append("### Unknown")
     if not ws["unknown"]:
-        lines.append("- none")
+        lines.append("- not recorded in supported sections; an empty list does not establish verified absence of open items.")
     for row in ws["unknown"]:
         lines.append(f"- {_visible(row['text'])} ({_source_text(row['source'])})")
 
