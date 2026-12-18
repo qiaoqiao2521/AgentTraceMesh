@@ -64,6 +64,8 @@ Linux delivery is complete (5/5). Release source is `eb99792dadc46ca2b352be8b56e
 
 ## Current Priority
 
+2026-12-19：[单会话跨端接续](README.md#agent-接入)。Linux 的 `tm resume` 只向 OpenCode 和 Codex 导入。来源读取、摘要交接、显式导入和启动分别处理，保留已有的任务约束与验收边界。
+
 2026-12-18：[可验证续接与资产恢复](docs/task-continuity.md)。用户授权“开工push吧 @GitHub”。在既有任务锚点、守护与内置 SpecMesh 上补齐未决状态、约束适用条件与替代关系、决策理由、明确启动/完成检查，以及选定资产的不可变快照和并发发布保护。保留原锚点与 handoff v1；检查回执绑定当前材料，恢复至新目录。源码验证与既有基线问题见[本轮记录](plans/handoff-continuity-20261218/progress.md)；真实 Blender 难镜头、原生宿主现场接棒和本机安装仍待验证。
 
 2026-12-07：[主动主旨守护](docs/task-guard.md)。用户要求继续完善防漂移；复用显式契约，提供可选原生 Codex/Claude 钩子、固定基线的 Git 改动观测、逐路径/约束/纠正/验收项独立审阅与修订绑定。不开模型服务、不接管宿主、不新增数据库。局部 Git 夹具通过，真实宿主和生产对照待验。

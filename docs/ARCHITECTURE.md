@@ -7,6 +7,7 @@ A dependency-free Python HTTP server indexes local Agent histories into per-sour
 ## Repository Map
 
 - `history_core/` — existing transcript parsers, source indexers, machine service functions and explicit headless CLI.
+- `scripts/tm` preserves the caller's project directory. Only the explicit [resume command](../README.md#agent-接入) loads `history_core/resume.py`. It projects one selected conversation to redacted text. Codex imports a temporary compatible transcript through its app-server. OpenCode uses its own session import/export commands. Each target is read back in a new process. Private mappings under the XDG state directory hold a revision digest and target ID, without a transcript. The indexer, HTTP server and hooks never trigger this workflow.
 - `plugins/dsh-companion-memory/` — optional native DSH memory bundle, local store,
   CLI and separate tests; no dependency from the Python history application.
 - `app.py` — compatibility reexports, API routes, platform source bootstrap and HTTP/static serving.

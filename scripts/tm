@@ -1,0 +1,9 @@
+#!/usr/bin/env -S python3 -IB
+"""Run the checked-out TraceMesh CLI without changing the selected workspace."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from history_core.__main__ import main
+
+raise SystemExit(main())

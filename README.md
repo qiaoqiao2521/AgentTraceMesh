@@ -147,6 +147,23 @@ python3 -m history_core context --request demo/context-gap-request.json
 
 `python3 -m history_core omni {stores,search,radar,messages,vault}` 与浏览器 `http://127.0.0.1:8787/studio` 自动穿透多账号槽位，支持 `|` 或查询与零关键词成事雷达，并内建每日三篇公众号选题与个人经验弹药库。详见 [Omni Studio](docs/omni-studio.md)。
 
+### 5. 把一条对话接到 OpenCode 或 Codex（Linux，实验性）
+
+在仓库根目录运行 `python3 -m history_core resume --help`。要从原项目目录选会话，可先在仓库里记下启动器路径 `TM="$PWD/scripts/tm"`，再切换到原项目目录。以下命令按需选一条。
+
+```bash
+"$TM" resume agy-ide --list
+"$TM" resume agy-ide --to opencode --open
+"$TM" resume agy-ide --to codex --open
+"$TM" resume "codex:$CODEX_ID" --to opencode --prepare
+"$TM" resume "opencode:$OPENCODE_ID" --to codex --prepare
+```
+
+- 支持 `agy:ID`、`agy-ide:ID`、`codex:ID`、`opencode:ID`。传入 `handoff:文件路径` 只接续 TraceMesh 摘要。AGY 的列表和选择器限当前项目。
+- 指定来源 ID 默认只预检。跨端加 `--prepare` 才在目标客户端导入并回读，`--open` 再进入当前终端。同端使用原生会话。原文更新后用 `--new-branch` 另开分支，旧分支保留。
+- 请先停下源会话的生成。只复制可见对话文字，不带附件、工具事件、登录或授权。目标端会保存这些文字，后续提问可能将其发送给所用模型。遮盖常见密钥仍不能保证清除所有隐私。`--context` 会将文字输出到终端。
+- 可用 `"$TM" resume --to codex --demo` 或 `--to opencode --demo` 运行临时样例。适配 Codex CLI 0.171.0 与 OpenCode 2.5.1，后者需要本地端口监听权限。回读成功只证明历史存在。
+
 ### 职责边界
 
 - **AgentTraceMesh**：历史轨迹、问题案例、证据定位、上下文恢复和交接。

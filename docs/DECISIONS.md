@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-19 — Limit explicit conversation import to two clients
+
+Keep one text projection and two destination adapters. Existing handoff summaries stay summaries.
+A native session ID or successful process exit alone cannot show that the selected text survived.
+Verify project, identity and ordered text after import, and allow later target-only turns on reuse.
+OpenCode's session selector can accept a missing ID, so check it before launching.
+The CLI does not replay tools or grant permissions from history.
+
 ## 2026-12-18 — Bind continuation evidence to the existing task authority
 
 Decision: keep `tracemesh.task-anchor.v1` and `specmesh.handoff.v1` compatible.

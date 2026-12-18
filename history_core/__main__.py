@@ -105,6 +105,9 @@ def _recall_main(argv):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'resume':
+        from .resume import main as resume_main
+        return resume_main(argv[1:])
     if argv and argv[0] == 'checkpoint':
         from .asset_checkpoint import main as checkpoint_main
         return checkpoint_main(argv[1:])
@@ -142,6 +145,7 @@ def main(argv=None):
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=('Local cases, recall and context plans do not require a source:\n'
+                '  python3 -m history_core resume --help\n'
                 '  python3 -m history_core cases --help\n'
                 '  python3 -m history_core recall --help\n'
                 '  python3 -m history_core context --help\n'
