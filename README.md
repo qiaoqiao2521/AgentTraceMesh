@@ -1,32 +1,59 @@
 # AgentTraceMesh · Mesh
 
-> SpecMesh 与 AgentTraceMesh 正在统一为同一项目。现有工作台与 CLI 保持兼容。源码级统一入口：[项目理解与历史证据](docs/mesh-integration.md)。
-
-## 项目理解：当前源码 + 历史证据
-
-```sh
-python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh
-# 明确需要已有本机历史时，在新目录生成关联报告
-python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh-history --with-history
-```
-
-打开生成的 `index.html`，浏览当前架构、修订、检查与文件历史证据；`flows.html` 提供 Python/JS/TS 静态调用、输入/赋值/返回形态与跨语言 HTTP 路径候选。TypeScript AST 使用显式安装的可信解析器（可选；未安装时清楚显示缺口）。完整 SpecMesh 规范及工具在 [`specmesh/`](specmesh/)。无历史的仓库仍可生成结构报告；历史与当前验收严格分离。
-
 **让 Agent 找回做过的事，而不是重新解释一遍。**
+
+上一轮为什么失败？用户最初要求什么？哪些功能真正验收了？换一个模型或打开新会话时，AgentTraceMesh 从本地 Agent 历史找出原始需求、纠正和证据，帮助你定位问题、复用经验、交接下一轮工作。
 
 Local-first history search, evidence recovery, reusable problem cases and cross-agent handoff.
 
-[快速开始](#快速开始) · [核心能力](#核心能力) · [Agent-接入](#agent-接入) · [文档](#文档)
+**Python 3.11+ 标准库 · 核心无需 Node.js · 零向量数据库 · 无需模型 API · MIT License**
 
-Python 3.11+ · 无需前端构建 · MIT License
+浏览器无需前端构建；可选 TypeScript AST、独立宿主插件及联网 AI 审计分别有额外条件，不是核心阅读器的依赖。
 
----
+[立即体验](#快速开始) · [核心能力](#核心能力) · [项目理解](docs/mesh-integration.md) · [Agent 接入](#agent-接入) · [文档](#文档)
 
-AgentTraceMesh 是面向 AI 编程 Agent 的本地历史证据与经验复用工具。它将散落在不同 CLI 和桌面客户端中的对话、需求、纠正、工具调用和结果整理为可检索、可回溯的记录，让下一次任务能够从已有经验继续。
+## 20 秒实际操作
 
-**不只是查看聊天记录，更重要的是找回原始需求、避免重复踩坑，并为下一次实现或验收提供证据。**
+![AgentTraceMesh 合成数据演示：检索需求、选择证据、生成验收交接预览](docs/demo-walkthrough.gif)
 
-![AgentTraceMesh 历史阅读界面（已有截图）](docs/codex.png)
+在原生浏览器界面搜索 `local-first log viewer`，展开原始需求，选择三条历史证据并生成验收交接包。动画由真实运行的 7 张截图串联（20 秒、仅仓库自带合成数据），没有读取私人历史，也没有调用模型。[复现步骤与验收边界](docs/demo-walkthrough.md)。交接包尚未验证当前代码，不能当作验收通过。
+
+## 快速开始
+
+**先运行演示，不读取任何私人会话。** 需要 Python 3.11+ 和现代浏览器。
+
+```bash
+git clone https://github.com/qiaoqiao2521/AgentTraceMesh.git
+cd AgentTraceMesh
+python3 app.py --demo --data-dir ./demo/.data
+```
+
+打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。
+
+演示模式使用仓库自带的合成会话与隔离缓存，不扫描私人历史。关闭演示进程后，使用真实本地历史：
+
+```bash
+python3 app.py --data-dir ~/.cache/agenttracemesh
+```
+
+Web 界面提供按项目阅读、搜索、日简报、证据选择与交接预览。[项目资产视图](docs/project-assets.md)（本地 `/assets`）提供跨来源文件树、星图、Agent 归因及 Token 覆盖。Linux 下还可通过 `/studio` 进入跨来源、跨槽位工作台（依赖本地可用的历史与派生缓存）。
+
+<details>
+<summary>启动配置与桌面入口</summary>
+
+```bash
+python3 app.py --help
+bash scripts/start-cchv.sh
+bash scripts/install-linux-desktop-entry.sh
+```
+
+Windows 可使用 [PowerShell 启动脚本](scripts/start-cchv.ps1)，WSL 可使用 Linux 脚本。Linux 是已验证的稳定发行目标；Windows/WSL 保留兼容实现，不代表同等发布验收。
+
+原 `cchv` 命令、旧目录别名及偏好设置继续兼容。查看 [本地缓存](docs/local-cache.md) 和 [来源路径配置](docs/local-cli-sources.md)。
+
+历史阅读界面（既有公开截图，非上方本轮演示）：[Codex CLI](docs/codex.png) · [Claude Code](docs/claudecode.png)
+
+</details>
 
 ## 核心能力
 
@@ -59,42 +86,19 @@ flowchart LR
 
 [跨模型验收完整步骤 →](docs/model-review-handoff.md)
 
-## 快速开始
+> SpecMesh 与 AgentTraceMesh 正在统一为同一项目。现有工作台与 CLI 保持兼容。源码级统一入口：[项目理解与历史证据](docs/mesh-integration.md)。
 
-核心程序仅依赖 Python 3.11+ 标准库和现代浏览器。无需 Node.js、前端构建、向量数据库或模型 API。
+## 项目理解：当前源码 + 历史证据
 
-```bash
-git clone https://github.com/qiaoqiao2521/AgentTraceMesh.git
-cd AgentTraceMesh
-python3 app.py --demo --data-dir ./demo/.data
+```sh
+python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh
+# 明确需要已有本机历史时，在新目录生成关联报告
+python3 -B mesh.py --root /absolute/project --output /tmp/project-mesh-history --with-history
 ```
 
-打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。
+打开生成的 `index.html`，浏览当前架构、修订、检查与文件历史证据；`flows.html` 提供 Python/JS/TS 静态调用、输入/赋值/返回形态与跨语言 HTTP 路径候选。TypeScript AST 使用显式安装的可信解析器（可选；未安装时清楚显示缺口）。完整 SpecMesh 规范及工具在 [`specmesh/`](specmesh/)。无历史的仓库仍可生成结构报告；历史与当前验收严格分离。
 
-演示模式使用仓库自带的合成会话与隔离缓存，不扫描私人历史。关闭演示进程后，使用真实本地历史：
-
-```bash
-python3 app.py --data-dir ~/.cache/agenttracemesh
-```
-
-Web 界面提供按项目阅读、搜索、日简报、证据选择与交接预览。[项目资产视图](docs/project-assets.md)（本地 `/assets`）提供跨来源文件树、星图、Agent 归因及 Token 覆盖。Linux 下还可通过 `/studio` 进入跨来源、跨槽位工作台（依赖本地可用的历史与派生缓存）。
-
-<details>
-<summary>启动配置与桌面入口</summary>
-
-```bash
-python3 app.py --help
-bash scripts/start-cchv.sh
-bash scripts/install-linux-desktop-entry.sh
-```
-
-Windows 可使用 [PowerShell 启动脚本](scripts/start-cchv.ps1)，WSL 可使用 Linux 脚本。Linux 是已验证的稳定发行目标；Windows/WSL 保留兼容实现，不代表同等发布验收。
-
-原 `cchv` 命令、旧目录别名及偏好设置继续兼容。查看 [本地缓存](docs/local-cache.md) 和 [来源路径配置](docs/local-cli-sources.md)。
-
-![Claude Code 历史阅读界面（已有截图）](docs/claudecode.png)
-
-</details>
+人工审阅回写：[`mesh_review.py`](mesh_review.py) 可生成源码绑定的文档 diff 或现有格式案例草案，显式确认后写入，支持复用已有验证结果；详见 [合仓契约](docs/mesh-integration.md)。
 
 ## 支持的历史来源
 
@@ -197,6 +201,3 @@ python3 -m history_core context --request demo/context-gap-request.json
 原名 Codex & Claude History Viewer。与 OpsPAI/TraceMesh 无关，亦非 OpenAI、Anthropic 或其他来源厂商的官方产品。
 
 [MIT License](LICENSE)
-
-
-人工审阅回写：[`mesh_review.py`](mesh_review.py) 可生成源码绑定的文档 diff 或现有格式案例草案，显式确认后写入，支持复用已有验证结果；详见 [合仓契约](docs/mesh-integration.md)。
